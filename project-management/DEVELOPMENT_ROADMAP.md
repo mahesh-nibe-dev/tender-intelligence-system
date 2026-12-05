@@ -1,0 +1,95 @@
+# Development Roadmap: Tender Intelligence System (TIS)
+
+**Last Updated:** 2026-12-06  
+**Current Phase:** Phase 01 — Requirement Analysis (Initiated; Awaiting Official Specification)
+
+---
+
+## Phase Overview
+
+| Phase | Name | Status | Gate / Exit Criteria |
+|---|---|---|---|
+| **01** | Requirement Analysis | `IN_PROGRESS` | Official Challenge 2 spec reviewed; `REQUIREMENTS.md` finalized; assumptions/questions resolved |
+| **02** | System Architecture | `NOT_STARTED` | Modular monolith architecture, components, data flow, and API contracts approved |
+| **03** | Project Initialization | `NOT_STARTED` | Maven/Java 21/Spring Boot 3 initialized; package structure created; app startup verified |
+| **04** | Document Upload and Validation | `NOT_STARTED` | Upload endpoint, format/size validation, temp file safety, and negative tests passing |
+| **05** | Document Parsing | `NOT_STARTED` | PDFBox, POI, and Tesseract OCR parsers implemented with source references & tests passing |
+| **06** | Text Normalization | `NOT_STARTED` | Text, whitespace, and unit normalization preserving numerical integrity & tests passing |
+| **07** | Pump Requirement Extraction | `NOT_STARTED` | Multi-pump parameter extraction with missing-value handling & source refs verified |
+| **08** | Bidding Condition Extraction | `NOT_STARTED` | Condition categorization, eligibility, mandatory docs & source refs verified |
+| **09** | Structured JSON Generation | `NOT_STARTED` | Challenge-compliant JSON models, Jackson serialization, Jakarta Validation verified |
+| **10** | System Integration | `NOT_STARTED` | End-to-end workflow connected with global exception handling & integration tests passing |
+| **11** | Testing and Quality Assurance | `NOT_STARTED` | Full unit, integration, API, functional, negative, and regression suites passing |
+| **12** | Documentation and Final Release | `NOT_STARTED` | Complete README/docs, release checklist passed, ready for GitHub submission |
+
+---
+
+## Detailed Phase Breakdown
+
+### PHASE 01: Requirement Analysis
+- Understand the official Analyzer Technologies Challenge 2 specification.
+- Identify functional and non-functional requirements.
+- Identify input formats and expected JSON outputs.
+- Record assumptions and unresolved questions.
+- **Test Plan (`tests/phase-01/`):** Requirements traceability and specification completeness review.
+
+### PHASE 02: System Architecture
+- Define modular monolithic architecture under `com.tis.tenderintelligence`.
+- Define components, responsibilities, data flow, API contracts, and dependencies.
+- **Test Plan (`tests/phase-02/`):** Architecture consistency and API contract review against requirements.
+
+### PHASE 03: Project Initialization
+- Configure Java 21 and Maven (`pom.xml`).
+- Initialize Spring Boot 3 application and package structure (`src/main/java/com/tis/tenderintelligence/...`).
+- Configure core dependencies and verify clean application startup and context load test.
+- **Test Plan (`tests/phase-03/`):** Spring Boot context load and health/startup verification.
+
+### PHASE 04: Document Upload and Validation
+- Implement multipart file upload controller/service.
+- Validate file formats, extensions/signatures, and upload size limits.
+- Handle invalid/empty/oversized files and manage controlled temporary file storage.
+- **Test Plan (`tests/phase-04/`):** Valid upload, oversized file, invalid format, empty file, path traversal prevention.
+
+### PHASE 05: Document Parsing
+- Implement PDF extraction (Apache PDFBox).
+- Implement Excel extraction (Apache POI for `.xlsx`/`.xls`).
+- Implement scanned PDF processing (Tesseract OCR).
+- Preserve source references (page, sheet, row, cell).
+- **Test Plan (`tests/phase-05/`):** Text PDF, multi-sheet Excel, scanned PDF, empty/corrupted document handling.
+
+### PHASE 06: Text Normalization
+- Normalize extracted text, encoding, and whitespace.
+- Normalize units where appropriate while preserving numerical values and raw references.
+- Organize extracted content into structured sections/blocks.
+- **Test Plan (`tests/phase-06/`):** Whitespace cleanup, unit normalization accuracy, numeric preservation.
+
+### PHASE 07: Pump Requirement Extraction
+- Identify pump specifications and associate parameters with individual pumps.
+- Extract parameter-value pairs (type, flow rate, head, pressure, motor power, materials, operating conditions, etc.).
+- Handle missing values and preserve source references.
+- **Test Plan (`tests/phase-07/`):** Single pump, multiple pumps, missing specs, unexpected formatting.
+
+### PHASE 08: Bidding Condition Extraction
+- Identify and categorize bidding conditions (eligibility, financial, experience, certifications, deadlines, qualifications, mandatory documents).
+- Preserve source references.
+- **Test Plan (`tests/phase-08/`):** Categorization accuracy, missing conditions, overlapping clauses.
+
+### PHASE 09: Structured JSON Generation
+- Define challenge-compliant output models/DTOs.
+- Implement Jackson serialization and Jakarta Validation.
+- Handle missing and ambiguous values cleanly.
+- **Test Plan (`tests/phase-09/`):** Schema compliance, JSON validity, validation error handling.
+
+### PHASE 10: System Integration
+- Connect upload, validation, parsing, normalization, extraction, and JSON generation modules.
+- Implement complete end-to-end processing workflow and global exception handling.
+- **Test Plan (`tests/phase-10/`):** End-to-end integration tests across all supported document types.
+
+### PHASE 11: Testing and Quality Assurance
+- Execute comprehensive unit, integration, API, functional, negative, and regression tests.
+- Validate extraction accuracy and JSON validity against approved test fixtures.
+- **Test Plan (`tests/phase-11/`):** Full QA test report and regression suite verification.
+
+### PHASE 12: Documentation and Final Release
+- Complete `README.md`, architecture docs, API docs, and setup instructions.
+- Execute `RELEASE_CHECKLIST.md` and prepare final GitHub submission.

@@ -102,6 +102,18 @@ Supports `0..N` bidding condition items grouped or tagged by category (`FR-20`, 
 
 ---
 
+### 2.5 Provisional Unified JSON Contract (Phase 9 — Internal Only Pending `OQ-02`)
+Implemented via `TenderExtractionResponse` (`schemaVersion: "provisional-1.0"`) in `StructuredJsonGenerationService`:
+- `schemaVersion`: Provisional schema identifier (`"provisional-1.0"`). Not an official Challenge 2 contract (`TIS-002B` remains `BLOCKED`).
+- `document` (`DocumentMetadata`): `fileName`, `format`, `parsingStatus`, `processedAt` (ISO-8601 `Instant`).
+- `extractionSummary` (`ExtractionSummary`): `pumpCount`, `biddingConditionCount`, `unresolvedParameterCount`, `unresolvedConditionCount`, `totalUnresolvedCount`, `conflictCount`, `warningCount`.
+- `pumpRequirements`: Preserves Phase 7 `PumpRequirement` list (`[]` when none).
+- `biddingConditions` & `biddingConditionsByCategory` & `missingBiddingCategories`: Preserves Phase 8 conditions, category grouping, and unfabricated missing category markers.
+- `unresolvedItems` (`List<UnresolvedItem>`): Combines unresolved Phase 7 parameters (`PUMP_PARAMETER`) and Phase 8 obligations (`BIDDING_CONDITION`) without flattening domain category, item type, raw text/value, unit, status, or `SourceLocation`.
+- `warnings` (`List<ExtractionWarning>`): Deduplicates shared upstream pipeline warnings into `DOCUMENT_PIPELINE` while retaining domain-specific warnings tagged `PUMP_EXTRACTION` / `BIDDING_EXTRACTION`.
+
+---
+
 ## 3. Rules for Missing, Ambiguous, and Conflicting Values
 
 1. **Missing Values:** Absent fields must be represented explicitly as `null` / empty / `MISSING` per confirmed schema—never guessed or defaulted to `0` (`ADR-007`).

@@ -1,7 +1,7 @@
 # Development Roadmap: Tender Intelligence System (TIS)
 
 **Last Updated:** 2026-12-06  
-**Current Phase:** Phase 07 — Pump Requirement Extraction (`VERIFIED` — Ready for Phase 08 Bidding Condition Extraction upon authorization)
+**Current Phase:** Phase 09 — Structured JSON Generation (`VERIFIED` Provisional Contract — Ready for Phase 10 System Integration; Official Schema Reconciliation `TIS-002B` Pending)
 
 ---
 
@@ -16,8 +16,8 @@
 | **05** | Document Parsing | `IN_PROGRESS` | `PdfDocumentParser` (`TIS-006`) & `ExcelDocumentParser` (`TIS-007`) `VERIFIED`; `TesseractCliOcrService` (`TIS-008`) verified with mocked/unavailable OCR (live Tesseract host execution pending install) |
 | **06** | Text Normalization | `VERIFIED` | `WhitespaceNormalizer` (NFC + safe whitespace), `UnitNormalizer` (non-converting unit standardization), `TextNormalizationService`, `NormalizedDocument`, and 65/65 tests verified |
 | **07** | Pump Requirement Extraction | `VERIFIED` | `PumpIdentifierExtractor`, `PumpParameterExtractor`, `PumpRequirementExtractionService`, multi-pump association, conflict/ambiguity/missing handling, provenance, and 78/78 tests verified |
-| **08** | Bidding Condition Extraction | `NOT_STARTED` | Condition categorization, eligibility, mandatory docs & source refs verified |
-| **09** | Structured JSON Generation | `NOT_STARTED` | Challenge-compliant JSON models, Jackson serialization, Jakarta Validation verified |
+| **08** | Bidding Condition Extraction | `VERIFIED` | `BiddingConditionCategory` (A–H), `BiddingConditionType`, `BiddingConditionExtractor`, `BiddingConditionExtractionService`, missing/ambiguous/conflict/dedup handling, PDF/Excel provenance, and 88/88 tests verified |
+| **09** | Structured JSON Generation | `VERIFIED` | Provisional unified `TenderExtractionResponse`, `DocumentMetadata`, `ExtractionSummary`, `UnresolvedItem`, `ExtractionWarning`, `StructuredJsonGenerationService`, Jackson serialization, Jakarta Validation, and 97/97 tests verified (Challenge 2 schema alignment deferred to `TIS-002B`) |
 | **10** | System Integration | `NOT_STARTED` | End-to-end workflow connected with global exception handling & integration tests passing |
 | **11** | Testing and Quality Assurance | `NOT_STARTED` | Full unit, integration, API, functional, negative, and regression suites passing |
 | **12** | Documentation and Final Release | `NOT_STARTED` | Complete README/docs, release checklist passed, ready for GitHub submission |

@@ -603,4 +603,126 @@ PASS (`78/78` tests passing; `mvn clean package` succeeded)
 - User reviews Phase 7 deliverables, commits changes, and authorizes Phase 08 (`TIS-011` — Bidding Condition Extraction).
 
 ### Git Status:
-- Uncommitted Phase 7 source, test, and documentation changes in working tree; awaiting user commit authorization.
+- Phase 7 deliverables committed on `main` (`dc7d811`).
+
+
+---
+
+## Development Entry: 2026-12-06 14:27 IST
+
+### Phase:
+Phase 08: Bidding Condition Extraction
+
+### Tasks Completed:
+- Inspected repository structure (`main` at `dc7d811`), Phase 5–7 models/services, and governance documents.
+- Created Phase 8 immutable models (`BiddingConditionCategory`, `BiddingConditionType`, `BiddingCondition`, `BiddingConditionExtractionResult`) reusing `ExtractionStatus`, `SourceLocation`, `DocumentFormat`, and `ParsingStatus`.
+- Implemented `BiddingConditionExtractor` covering Categories A–H (`BID_SECURITY`, `FINANCIAL_ELIGIBILITY`, `EXPERIENCE_QUALIFICATION`, `TECHNICAL_STATUTORY_ELIGIBILITY`, `SUBMISSION_DEADLINE`, `COMMERCIAL_CONDITIONS`, `CONTRACTUAL_CONDITIONS`, `OTHER_BIDDING_CONDITIONS`), preserving original text, numeric precision (`0.50%`, `2.00`, `5,00,000`), ranges (`12-16 weeks`), dates, and excluding pump technical specifications.
+- Implemented `BiddingConditionExtractionService` providing section context tracking, Excel row-cell label pairing with cell `SourceLocation` retention, conservative deduplication with scope awareness (`Lot 1` vs `Lot 2`), conflict detection preserving all candidates + sources, ambiguity isolation (`unresolvedConditions`), and non-fabricated `missingCategories` reporting.
+- Added 10 new JUnit 5 tests (`BiddingConditionExtractorTest`, `BiddingConditionExtractionServiceTest`) plus Spring wiring assertion in `TenderIntelligenceApplicationTests`.
+- Updated `TASK_TRACKER.md` (`TIS-011` → `VERIFIED`), `DEVELOPMENT_ROADMAP.md`, `ACCEPTANCE_CRITERIA.md` (`AC-014` → `PASSED`), and created `tests/phase-08/PHASE_08_EXTRACTION_TESTS.md`.
+
+### Files Created:
+- `src/main/java/com/tis/tenderintelligence/model/BiddingConditionCategory.java`
+- `src/main/java/com/tis/tenderintelligence/model/BiddingConditionType.java`
+- `src/main/java/com/tis/tenderintelligence/model/BiddingCondition.java`
+- `src/main/java/com/tis/tenderintelligence/model/BiddingConditionExtractionResult.java`
+- `src/main/java/com/tis/tenderintelligence/extractor/BiddingConditionExtractor.java`
+- `src/main/java/com/tis/tenderintelligence/service/BiddingConditionExtractionService.java`
+- `src/test/java/com/tis/tenderintelligence/extractor/BiddingConditionExtractorTest.java`
+- `src/test/java/com/tis/tenderintelligence/service/BiddingConditionExtractionServiceTest.java`
+- `tests/phase-08/PHASE_08_EXTRACTION_TESTS.md`
+
+### Files Modified:
+- `src/test/java/com/tis/tenderintelligence/TenderIntelligenceApplicationTests.java`
+- `project-management/TASK_TRACKER.md`
+- `project-management/DEVELOPMENT_ROADMAP.md`
+- `project-management/ACCEPTANCE_CRITERIA.md`
+- `project-management/DEVELOPMENT_LOGBOOK.md`
+
+### Technical Decisions:
+- Reused `ExtractionStatus` (`EXTRACTED`, `MISSING`, `AMBIGUOUS`, `CONFLICTING`) and `SourceLocation` instead of creating redundant duplicate status/provenance models.
+- Separated `BiddingConditionCategory` (A–H) from fine-grained `BiddingConditionType` with a `singleValued` flag so additive terms (multiple ISO certifications, statutory docs) coexist cleanly while differing single-valued terms (EMD amounts, deadlines, PBG %) trigger `CONFLICTING`.
+- Guarded against false cross-extraction between pump specs, experience clauses vs contractual installation clauses, PBG validity vs bid security validity, and `"from bid opening"` anchors inside tender validity clauses.
+
+### Tests Executed:
+- `mvn clean test` (`BypassSandbox: true`) → `Tests run: 88, Failures: 0, Errors: 0, Skipped: 0`, 0 compiler warnings (`-Xlint:all`).
+- `mvn clean package` (`BypassSandbox: true`) → `Tests run: 88, Failures: 0, Errors: 0, Skipped: 0`, built `target/tender-intelligence-system-0.1.0-SNAPSHOT.jar` (`BUILD SUCCESS` in `15.062 s`).
+
+### Test Status:
+PASS (`88/88` tests passing; `mvn clean package` succeeded)
+
+### Remaining Tasks:
+- Phase 09 (`TIS-012` — Structured JSON Generation) and Phase 10 (`TIS-013` — System Integration).
+- Official Challenge 2 specification reconciliation (`TIS-002B`) and live host Tesseract OCR verification (`TIS-008`).
+
+### Known Issues:
+- Numerically equivalent currency formats across scales (`INR 5,00,000` vs `INR 5 lakh`) are not numerically converted during conflict checks because currency/unit conversion policy (`OQ-08`) is unconfirmed.
+- Official Challenge 2 output JSON schema (`OQ-02`, `AC-205`) remains pending.
+
+### Next Recommended Action:
+- User reviews Phase 8 deliverables, commits changes, and authorizes Phase 09 (`TIS-012` — Structured JSON Generation) upon Challenge 2 schema confirmation.
+
+### Git Status:
+- Uncommitted Phase 8 source, test, and documentation changes in working tree; Phase 9 built cleanly on top without overwriting Phase 8.
+
+
+---
+
+## Development Entry: 2026-12-06 14:50 IST
+
+### Phase:
+Phase 09: Structured JSON Generation
+
+### Tasks Completed:
+- Inspected Phase 7 & 8 models, existing DTOs (`DocumentUploadResponse`, `DocumentParsingResponse`, `ErrorResponseDto`), `ErrorCode`, `GlobalExceptionHandler`, Jackson setup, and `pom.xml`.
+- Added `ErrorCode.OUTPUT_VALIDATION_FAILED`, `ErrorCode.JSON_SERIALIZATION_FAILED`, and `OutputValidationException` extending `TisException` for HTTP `500` structured validation/serialization failures.
+- Created provisional Phase 9 DTOs in `com.tis.tenderintelligence.dto`: `DocumentMetadata`, `ExtractionSummary`, `UnresolvedItem`, `ExtractionWarning`, and `TenderExtractionResponse` (`schemaVersion = "provisional-1.0"`).
+- Implemented `StructuredJsonGenerationService` combining `PumpExtractionResult` and `BiddingConditionExtractionResult`, preserving exact `String` numeric/date values, nested conflicting candidates, `SourceLocation` provenance, deduplicating shared upstream pipeline warnings into `DOCUMENT_PIPELINE`, computing summary metrics, running Jakarta Bean Validation + domain integrity checks before serialization, and serializing via Spring Boot's Jackson `ObjectMapper`.
+- Added 9 new JUnit 5 tests (`TenderExtractionResponseValidationTest`, `StructuredJsonGenerationServiceTest`) and updated `TenderIntelligenceApplicationTests`.
+- Updated `TASK_TRACKER.md` (`TIS-012` → `VERIFIED` provisional contract), `DEVELOPMENT_ROADMAP.md`, `ACCEPTANCE_CRITERIA.md` (`AC-015` → `PARTIAL`), `INPUT_OUTPUT_SPECIFICATION.md` (Section 2.5), and created `tests/phase-09/PHASE_09_JSON_TESTS.md`.
+
+### Files Created:
+- `src/main/java/com/tis/tenderintelligence/exception/OutputValidationException.java`
+- `src/main/java/com/tis/tenderintelligence/dto/DocumentMetadata.java`
+- `src/main/java/com/tis/tenderintelligence/dto/ExtractionSummary.java`
+- `src/main/java/com/tis/tenderintelligence/dto/UnresolvedItem.java`
+- `src/main/java/com/tis/tenderintelligence/dto/ExtractionWarning.java`
+- `src/main/java/com/tis/tenderintelligence/dto/TenderExtractionResponse.java`
+- `src/main/java/com/tis/tenderintelligence/service/StructuredJsonGenerationService.java`
+- `src/test/java/com/tis/tenderintelligence/dto/TenderExtractionResponseValidationTest.java`
+- `src/test/java/com/tis/tenderintelligence/service/StructuredJsonGenerationServiceTest.java`
+- `tests/phase-09/PHASE_09_JSON_TESTS.md`
+
+### Files Modified:
+- `src/main/java/com/tis/tenderintelligence/exception/ErrorCode.java`
+- `src/test/java/com/tis/tenderintelligence/TenderIntelligenceApplicationTests.java`
+- `project-management/TASK_TRACKER.md`
+- `project-management/DEVELOPMENT_ROADMAP.md`
+- `project-management/ACCEPTANCE_CRITERIA.md`
+- `project-management/INPUT_OUTPUT_SPECIFICATION.md`
+- `project-management/DEVELOPMENT_LOGBOOK.md`
+
+### Technical Decisions:
+- Isolated the provisional response contract in `com.tis.tenderintelligence.dto` (`TenderExtractionResponse` v`provisional-1.0`) reusing immutable Phase 7/8 models and `SourceLocation` without modifying Phase 7 or Phase 8 algorithms.
+- Kept Jakarta Bean Validation (`@NotBlank`, `@NotNull`, `@Min(0)`, `@Valid`) permissive for legitimate `0`-pump, empty-condition, `MISSING`, `AMBIGUOUS`, and `CONFLICTING` outcomes while validating cross-result consistency, pump identity, and PDF/Excel `SourceLocation` provenance prior to Jackson serialization.
+- Deduplicated shared upstream parsing/OCR warnings passed into both Phase 7 and Phase 8 results under `DOCUMENT_PIPELINE` while tagging engine-specific warnings separately.
+
+### Tests Executed:
+- `mvn clean test` (`BypassSandbox: true`) → `Tests run: 97, Failures: 0, Errors: 0, Skipped: 0`, 0 compiler warnings (`-Xlint:all`).
+- `mvn clean package` (`BypassSandbox: true`) → `Tests run: 97, Failures: 0, Errors: 0, Skipped: 0`, built `target/tender-intelligence-system-0.1.0-SNAPSHOT.jar` (`BUILD SUCCESS` in `16.416 s`).
+
+### Test Status:
+PASS (`97/97` tests passing; `mvn clean package` succeeded)
+
+### Remaining Tasks:
+- Phase 10 (`TIS-013` — End-to-End System Integration), Phase 11 (`TIS-014` — QA), and Phase 12 (`TIS-015` — Release).
+- Official Challenge 2 specification reconciliation (`TIS-002B`, `BLOCKED`) and live host Tesseract OCR verification (`TIS-008`).
+
+### Known Issues:
+- Official Challenge 2 JSON schema (`OQ-02`, `AC-205`) remains unconfirmed; current JSON layout (`"provisional-1.0"`) is internal/provisional.
+
+### Next Recommended Action:
+- User reviews Phase 8 and Phase 9 deliverables, commits changes, and authorizes Phase 10 (`TIS-013` — End-to-End System Integration).
+
+### Git Status:
+- Uncommitted Phase 8 and Phase 9 changes in working tree; awaiting user commit authorization.

@@ -1,247 +1,206 @@
 # Requirements Specification: Tender Intelligence System (TIS)
 
-**Document Status:** Phase 1 Complete (Baseline Analysis) — Official Challenge 2 Schema & Spec Confirmation Pending  
+**Document Status:** Complete with Documented Assumptions (Official Challenge 2 Reconciliation Pending)  
 **Last Updated:** 2026-12-06  
 **Phase:** Phase 01 — Requirement Analysis  
-**Source of Truth:** Official Analyzer Technologies Challenge 2 Specification *(Not yet present in repository)*
+**Source of Truth:** Official Analyzer Technologies Challenge 2 Specification *(Not present in repository)*
 
 > [!IMPORTANT]
-> **Strict Non-Invention Rule:** Confirmed requirements are separated from proposed enhancements, assumptions, and open questions. No official output JSON schema, field names, or unverified numerical SLA targets are invented in this document. Items requiring official specification confirmation are explicitly tagged `[CONFIRMATION REQUIRED]`.
+> **Strict Non-Invention Rule:** Confirmed baseline requirements, proposed enhancements, assumptions, and open questions are strictly separated. No official output JSON schema, API endpoint contract, supported extra formats, or numerical performance SLAs have been invented.
 
 ---
 
-## 1. Problem Analysis
+## 1. Project Overview
 
-### 1.1 Business Problem
-Industrial pump manufacturers receive Request for Quotation (RFQ) and public/private tender packages containing tens to hundreds of pages of mixed engineering datasheets, commercial terms, compliance clauses, and tabular schedules. These packages arrive in heterogeneous formats—native text PDFs, multi-sheet Excel workbooks, and scanned or image-based PDFs.
+The **Tender Intelligence System (TIS)** is a modular monolithic backend document intelligence application built with **Java 21** and **Spring Boot 3**. It is designed to help a pump manufacturer's **Sales Engineers** ingest industrial tender documents (text-based PDFs, Excel spreadsheets, and scanned/image-based PDFs), extract **pump-specific technical requirements** and **bidding conditions**, validate the extracted information, and generate **structured JSON** output with source provenance.
 
-### 1.2 Why the System Is Needed
-Before deciding whether to bid (Go/No-Go) and preparing a technical/commercial proposal, Sales Engineers must extract two distinct categories of data from every tender:
-1. **Pump-specific technical requirements** (to size, select, and price compliant pump equipment).
-2. **Bidding conditions and compliance requirements** (to verify company eligibility, certifications, financial thresholds, mandatory attachments, and submission deadlines).
+---
 
-Without automated document intelligence, Sales Engineers spend disproportionate engineering hours performing repetitive manual reading and transcription rather than pump selection, customer engagement, and pricing optimization.
+## 2. Business Problem
 
-### 1.3 Target Users
+Industrial pump manufacturers regularly receive Request for Quotation (RFQ) and tender packages spanning tens to hundreds of pages across mixed file formats—native text PDFs, multi-sheet Excel workbooks, and scanned or image-based PDFs. Sales Engineers must manually read these files to determine both the engineering parameters needed to size/select pumps and the commercial/legal conditions required to qualify and submit a compliant bid.
 
-| User Role | Primary Need | Interaction Mode |
+---
+
+## 3. Problem Statement
+
+Sales Engineers currently spend excessive manual effort reading heterogeneous tender documents, copying pump parameters and bidding rules into notes or spreadsheets, and cross-checking scattered tables. This manual workflow is slow, error-prone, inconsistent across engineers, and lacks reliable source traceability—increasing the risk of missed specifications, overlooked bid deadlines, or disqualified proposals.
+
+---
+
+## 4. Target Users
+
+| User Role | Primary Responsibility | How They Use TIS |
 |---|---|---|
-| **Sales Engineer (Primary)** | Rapidly review tender pump specifications, check eligibility/bidding conditions, and obtain structured JSON for downstream quoting or review | Uploads tender documents via API/client, inspects structured JSON output and processing status |
-| **Bid / Proposal Coordinator (Secondary)** | Verify mandatory submission documents, deadlines, and commercial/financial qualification rules | Reviews extracted bidding conditions section of JSON output |
-| **Application / Engineering Lead (Secondary)** | Validate edge-case operating conditions and material specs for pump sizing | Reviews extracted pump parameters and source page/sheet references |
+| **Sales Engineer (Primary)** | Evaluate tender feasibility, gather pump duty parameters, and verify bid eligibility | Submits tender files to TIS and reviews structured JSON output and source references |
+| **Bid / Proposal Coordinator (Secondary)** | Compile mandatory compliance forms, certifications, and commercial submissions | Uses extracted bidding conditions, deadlines, and mandatory document lists |
+| **Application / Engineering Lead (Secondary)** | Validate hydraulic duty points, materials, and operating conditions | Reviews per-pump technical extractions and source page/sheet references |
 
-### 1.4 Existing Manual Workflow
-1. Sales Engineer downloads tender documents (PDFs, Excel BOQs/datasheets, scanned addenda) from a customer email or procurement portal.
-2. Sales Engineer opens each file manually across PDF viewers and spreadsheet software.
-3. For scanned PDFs or poorly formatted tables, the engineer visually reads pages and retypes values into spreadsheets or notes.
-4. The engineer searches through legal/commercial sections for deadlines, eligibility criteria, certifications, and required bid forms.
-5. Extracted notes are manually compiled into an internal summary or quoting sheet for engineering and bid review.
-
-### 1.5 Problems with the Manual Workflow
-- **High Time Consumption:** Reviewing multi-document tenders manually takes hours per opportunity, slowing bid turnaround.
-- **Human Error & Omissions:** Critical parameters (e.g., fluid temperature, NPSH, head, corrosion material, or a mandatory certification/deadline) can be missed across dense documents.
-- **Inconsistent Output Structure:** Manual summaries vary by engineer, making downstream processing and auditability difficult.
-- **Multi-Format Friction:** Switching between Excel formulas/merged cells, PDF tables, and non-searchable scanned pages slows review.
-- **Poor Traceability:** Manual notes often omit exact page, sheet, or row references, forcing engineers to re-search the original file during verification.
-
-### 1.6 Expected Benefits
-- **Faster Tender Triage:** Reduces initial tender review time for Sales Engineers.
-- **Structured, Machine-Readable Output:** Produces consistent structured JSON suitable for inspection or integration with quoting/CRM tools.
-- **Improved Accuracy & Traceability:** Preserves source references (document, page, sheet/row) and avoids silent guessing on missing values.
-- **Early Risk Detection:** Highlights bidding conditions, deadlines, and missing technical data upfront before bid investment.
+### Existing Manual Workflow vs. Expected Benefits
+- **Existing Manual Workflow:** Download tender files → open PDFs/Excel manually → visually scan tables/clauses and retype values → search commercial sections for deadlines and eligibility → compile manual summary notes.
+- **Manual Workflow Problems:** High review time, human transcription errors, missed parameters across multi-page/multi-sheet documents, inconsistent formatting, and lack of page/row traceability.
+- **Expected Benefits:** Faster tender triage, consistent machine-readable JSON output, preserved source provenance, explicit surfacing of missing/ambiguous values, and early visibility into bid disqualifiers.
 
 ---
 
-## 2. Scope Definition
+## 5. Business Objectives
 
-### 2.1 MVP Scope (Phase 1 Baseline Target)
-Achievable within the challenge timeline using a Java 21 / Spring Boot 3 modular monolith:
-- Single-document REST API upload (and multi-file support only if required by official Challenge 2 brief).
-- Format detection and strict file validation (size, non-empty, allowed type, path traversal protection).
-- Controlled temporary file storage with deterministic cleanup.
-- Content extraction for:
-  - Text-based PDFs (Apache PDFBox)
-  - Excel workbooks `.xlsx` and `.xls` (Apache POI)
-  - Scanned / image-based PDFs (PDFBox rendering + Tesseract OCR)
-- Text and basic unit/whitespace normalization preserving original numeric values.
-- Rule/pattern-based and structured extraction of core pump technical parameters (type, flow rate, head, pressure, motor power, materials, operating conditions) associated per pump where distinguishable.
-- Extraction and categorization of core bidding conditions (eligibility, financial criteria, prior experience, certifications, deadlines, technical qualifications, mandatory documents).
-- Explicit representation of missing/ambiguous fields and source references.
-- Output model validation (Jakarta Validation) and JSON serialization (Jackson) matching the confirmed Challenge 2 schema.
-- Standardized error responses and processing status reporting.
+1. Reduce the manual effort required for Sales Engineers to extract pump technical requirements and bidding conditions from tender documents.
+2. Support heterogeneous tender inputs (text PDFs, `.xlsx`/`.xls` workbooks, and scanned/image-based PDFs) through a unified processing workflow.
+3. Produce validated, schema-compliant structured JSON output with traceable source references.
+4. Prevent silent fabrication of missing or ambiguous engineering/commercial data.
 
-### 2.2 Deferred / Post-MVP Enhancements
-Features valuable for future releases, **not required for MVP unless mandated by the official specification**:
-- Asynchronous job queue and polling API for very large batch tenders.
-- Persistent database storage (PostgreSQL/H2) for tender history, search, and audit logs.
-- Interactive web UI / Sales Engineer review dashboard.
-- Advanced LLM/ML-based semantic extraction or human-in-the-loop correction UI.
-- Multi-language OCR traineddata packs beyond English.
-- Direct ERP/CRM/CPQ integration connectors.
+---
 
-### 2.3 Explicitly Out of Scope
-- Distributed microservices architecture, Apache Kafka, Redis, or Kubernetes orchestration.
-- Automated commercial pricing, pump curve hydraulic sizing calculations, or final bid document generation.
-- Execution of uploaded macros, embedded scripts, or external URLs inside documents.
+## 6. Project Scope
+
+### 6.1 MVP Scope (`P0` Target)
+Achievable within the challenge timeline as a stateless Java 21 / Spring Boot 3 modular monolith (`com.tis.tenderintelligence`):
+- Document upload via proposed REST API (`FR-01` — contract pending official confirmation) and controlled temporary storage (`FR-02`).
+- Format detection via extension and magic bytes (`FR-03`), plus text-PDF vs. scanned-PDF detection (`FR-04`).
+- Boundary validation rejecting missing, empty, oversized, unsupported, path-traversal, or corrupted files (`FR-05`, `FR-06`).
+- Text extraction from multi-page text PDFs via Apache PDFBox (`FR-07`).
+- Multi-sheet `.xlsx`/`.xls` extraction via Apache POI (`FR-09`).
+- Scanned PDF OCR extraction via PDFBox rendering + Tesseract OCR (`FR-11`).
+- Whitespace/encoding normalization (`FR-14`) and numeric/unit integrity preservation (`FR-15`).
+- Pump-specific technical requirement extraction (`FR-17`), multi-pump association (`FR-18`), and explicit missing-value handling (`FR-19`).
+- Bidding condition extraction (`FR-20`) with source provenance (`FR-21`).
+- Output validation via Jakarta Validation (`FR-23`), Jackson JSON generation (`FR-25`, `FR-26`), and standardized error handling (`FR-27`).
+
+### 6.2 Deferred Features (Post-MVP — `P1`/`P2` or Future Releases)
+- Asynchronous job submission and status polling for very large batch tenders.
+- Persistent database storage (PostgreSQL/H2) for tender history and audit trails.
+- Interactive web frontend / Sales Engineer review UI.
+- ML/LLM semantic extraction or human-in-the-loop annotation workflows.
+- Multilingual OCR packs beyond English (`eng`).
+- Direct ERP, CRM, or CPQ connectors.
+
+### 6.3 Out-of-Scope Features
+- Microservices, Apache Kafka, Redis, or Kubernetes infrastructure.
+- Automated hydraulic pump selection, curve calculation, or commercial pricing/quoting.
+- Execution of uploaded document macros, scripts, or external links.
 - Unrequested cloud infrastructure provisioning.
 
 ---
 
-## 3. Confirmed Requirements vs. Proposed Enhancements
+## 7. Functional Requirements
 
-| Classification | Meaning |
-|---|---|
-| **Confirmed (Baseline)** | Directly established by the project charter, business objective, and user-provided Phase 1 context |
-| **Confirmed — Schema/Detail Pending** | Capability is confirmed, but exact format, schema, or threshold depends on the official Challenge 2 brief `[CONFIRMATION REQUIRED]` |
-| **Proposed Enhancement** | Recommended BA/Architect improvement for robustness; not assumed mandatory unless approved |
+### Priority & Status Definitions
+- **Priorities:** `P0` = Essential for minimum viable submission | `P1` = Important | `P2` = Optional enhancement
+- **Statuses:**
+  - `CONFIRMED_BASELINE` — Established from project brief & Phase 1 context
+  - `CONFIRMED_PENDING_SPEC` — Capability confirmed, exact schema/contract/format details await official Challenge 2 specification
+  - `PROPOSED` — Architect/BA-recommended enhancement; not assumed mandatory unless confirmed
+
+| ID | Category | Description | Priority | Status | Expected Behavior & Verification Method |
+|---|---|---|---|---|---|
+| **FR-01** | Document Upload | Accept tender document uploads through the application interface (proposed REST multipart endpoint). | `P0` | `CONFIRMED_PENDING_SPEC` | Accept supported tender files and return structured JSON; reject missing file parts with `400`. Exact URI, single vs. multi-file payload, and field names pending `OQ-04`/`OQ-05`. **Verify:** MockMvc API integration test. |
+| **FR-02** | Document Upload | Persist uploaded files strictly in an isolated temporary directory with generated UUID names and delete them deterministically after processing. | `P0` | `CONFIRMED_BASELINE` | Never use client filenames on disk; clean up temp files in `finally` on both success and failure. **Verify:** Integration test asserting temp dir is empty post-request. |
+| **FR-03** | File Type Detection | Detect true document format using both extension and magic-byte/container signature inspection. | `P0` | `CONFIRMED_BASELINE` | Verify `%PDF-` for PDF, OOXML `PK` for `.xlsx`, OLE2 header for `.xls`; reject spoofed extensions. **Verify:** Unit test with spoofed file headers. |
+| **FR-04** | File Type Detection | Distinguish native text PDFs from scanned/image-based PDFs per page. | `P0` | `CONFIRMED_BASELINE` | Inspect extractable character density per PDF page; route pages lacking text to OCR (supporting mixed text+scan PDFs). **Verify:** Unit test with text PDF, scan PDF, and mixed PDF fixtures. |
+| **FR-05** | File Validation | Reject missing, zero-byte, unsupported, or oversized file uploads prior to parsing. | `P0` | `CONFIRMED_BASELINE` | Return `400` for missing/empty, `415` (or `400`) for unsupported format, and `413` when exceeding configurable max size (`OQ-07`). **Verify:** Negative API tests. |
+| **FR-06** | File Validation | Sanitize reported filename metadata against path traversal and reject corrupted/unreadable file containers cleanly. | `P0` | `CONFIRMED_BASELINE` | Strip `../` and path prefixes in metadata/logs; catch corrupt PDF/Excel errors and return `422`/`400` error JSON. **Verify:** Security & negative unit/API tests. |
+| **FR-07** | PDF Processing | Extract text sequentially from multi-page text-based PDFs using Apache PDFBox while retaining page provenance. | `P0` | `CONFIRMED_BASELINE` | Produce page-indexed text segments (`1..N`) in document order. **Verify:** PDFBox unit test with multi-page PDF fixture. |
+| **FR-08** | PDF Processing | Preserve layout/tabular alignment during PDF text extraction where feasible. | `P1` | `PROPOSED` | Keep table row/column labels aligned for downstream extractors instead of interleaving columns. **Verify:** Unit test on tabular PDF fixture. |
+| **FR-09** | Excel Processing | Extract content from multi-sheet `.xlsx` and `.xls` workbooks using Apache POI with sheet/row/cell provenance. | `P0` | `CONFIRMED_BASELINE` | Iterate visible sheets, rows, and cells; evaluate cached/formula values safely; handle empty sheets gracefully. **Verify:** POI unit tests for `.xlsx` and `.xls` fixtures. |
+| **FR-10** | Excel Processing | Propagate merged-cell and multi-row header context in Excel pump schedules. | `P1` | `PROPOSED` | Resolve spanned cell regions so dependent rows retain category/header context. **Verify:** Unit test with merged-cell Excel fixture. |
+| **FR-11** | Scanned & OCR | Extract text from scanned/image-based PDFs via PDFBox page rendering and Tesseract OCR with page provenance. | `P0` | `CONFIRMED_BASELINE` | Render scanned pages at configurable DPI, invoke Tesseract OCR, preserve page numbers, and surface clear error if OCR binary/`tessdata` is missing. **Verify:** OCR unit/integration tests (mocked & local fixture). |
+| **FR-12** | Scanned & OCR | Support standalone image uploads (`.png`, `.jpg`, `.tiff`) if required by the official specification. | `P1` | `CONFIRMED_PENDING_SPEC` | Route approved standalone image formats directly to Tesseract OCR (`OQ-03`). **Verify:** Parser unit test if confirmed in scope. |
+| **FR-13** | Scanned & OCR | Apply lightweight image preprocessing (grayscale/contrast/DPI scaling) prior to OCR. | `P2` | `PROPOSED` | Improve OCR legibility on low-contrast scans without distorting numeric digits. **Verify:** Comparative fixture test. |
+| **FR-14** | Text Normalization | Normalize whitespace, line breaks, and encoding artifacts across all parser outputs. | `P0` | `CONFIRMED_BASELINE` | Collapse redundant spaces, repair broken line hyphens, and normalize symbols (`m³`, `°C`) while keeping logical breaks and provenance. **Verify:** Normalizer unit tests. |
+| **FR-15** | Text Normalization | Preserve numerical values exactly and standardize unit labels safely. | `P0` | `CONFIRMED_BASELINE` | Retain original value and unit strings alongside standardized unit labels (`OQ-08`); never round or alter numbers. **Verify:** Unit tests on decimals, ranges, and mixed units. |
+| **FR-16** | Text Normalization | Segment normalized content into candidate technical vs. commercial/bidding sections. | `P1` | `PROPOSED` | Tag document sections to guide extractors without discarding unclassified content. **Verify:** Unit test on mixed tender text. |
+| **FR-17** | Pump Extraction | Extract core pump technical parameters: pump type, flow rate, head, pressure, motor power, material specifications, operating conditions, and other tender technical parameters. | `P0` | `CONFIRMED_PENDING_SPEC` | Extract parameter-value pairs with units and provenance; exact canonical field names pending Challenge 2 spec (`OQ-02`). **Verify:** Extractor unit tests against annotated fixtures. |
+| **FR-18** | Pump Extraction | Associate extracted technical parameters with individual pumps when a tender specifies multiple pumps. | `P0` | `CONFIRMED_BASELINE` | Detect pump tags/item boundaries and group parameters under distinct pump entries without cross-contamination. **Verify:** Multi-pump tender unit test. |
+| **FR-19** | Pump Extraction | Handle missing, partial, or ambiguous pump specifications explicitly without fabricating values. | `P0` | `CONFIRMED_BASELINE` | Leave absent fields unset/`null` (or spec marker) and retain raw/ambiguous indicators when uncertain. **Verify:** Sparse-tender negative/unit test. |
+| **FR-20** | Bid Extraction | Extract and categorize bidding conditions: eligibility requirements, financial criteria, previous experience, certifications, submission deadlines, technical qualifications, mandatory documentation, and other conditions. | `P0` | `CONFIRMED_PENDING_SPEC` | Capture bidding clauses under structured categories; exact taxonomy pending Challenge 2 spec (`OQ-02`). **Verify:** Extractor unit tests on commercial tender clauses. |
+| **FR-21** | Bid Extraction | Preserve source references (document, page, or sheet/row/cell) for every extracted bidding condition. | `P0` | `CONFIRMED_BASELINE` | Attach verifiable provenance metadata to every extracted condition item. **Verify:** Extractor unit test asserting non-empty provenance. |
+| **FR-22** | Bid Extraction | Flag time-sensitive bid deadlines and mandatory compliance blockers in summary metadata. | `P2` | `PROPOSED` | Surface critical deadlines/mandatory attachments if permitted by final schema. **Verify:** Unit test on deadline/certification clauses. |
+| **FR-23** | Output Validation | Validate extracted output DTOs using Jakarta Validation and domain integrity checks before serialization. | `P0` | `CONFIRMED_BASELINE` | Enforce structural constraints and detect invalid internal states before returning JSON. **Verify:** Validator unit tests. |
+| **FR-24** | Output Validation | Record non-fatal extraction warnings for partial OCR failures, low-confidence spans, or conflicting values. | `P1` | `PROPOSED` | Surface warnings without discarding valid extracted fields when schema permits metadata. **Verify:** Partial/conflicting fixture test. |
+| **FR-25** | JSON Generation | Serialize validated domain DTOs into well-formed UTF-8 JSON using Jackson matching the official Challenge 2 schema. | `P0` | `CONFIRMED_PENDING_SPEC` | Emit valid JSON conforming to official Challenge 2 field names, types, and null rules (`OQ-02`). **Verify:** Jackson serialization & schema tests. |
+| **FR-26** | JSON Generation | Emit valid structured JSON when a readable tender contains zero matching pump specs or bidding conditions. | `P0` | `CONFIRMED_BASELINE` | Return `200 OK` with empty collections/`null` fields per schema rather than throwing errors. **Verify:** Irrelevant-document integration test. |
+| **FR-27** | Error & Status | Return consistent, standardized error JSON payloads via centralized `@RestControllerAdvice`. | `P0` | `CONFIRMED_BASELINE` | Map all `4xx`/`5xx` failures to structured error DTOs containing status, error code, safe message, and timestamp without stack traces or file text leaks. **Verify:** MockMvc negative & exception tests. |
+| **FR-28** | Error & Status | Report processing status (`SUCCESS`, `PARTIAL_SUCCESS`, `FAILED`) and expose a service health endpoint. | `P1` | `PROPOSED` | Provide operational health check (`200 OK`) and explicit processing outcome status if schema permits. **Verify:** Health endpoint & status integration tests. |
 
 ---
 
-## 4. Functional Requirements
-
-> Full verifiable acceptance criteria for every requirement are also consolidated in [ACCEPTANCE_CRITERIA.md](file:///c:/Users/Mahesh/Desktop/Tender%20Intelligence%20System/project-management/ACCEPTANCE_CRITERIA.md).
-
-### 4.1 Document Upload (`FR-01` to `FR-02`)
-
-| ID | Classification | Priority | Description | Expected Behavior | Acceptance Criteria Summary |
-|---|---|---|---|---|---|
-| **FR-01** | Confirmed — Detail Pending `[CONFIRMATION REQUIRED]` | HIGH | Accept tender document uploads via REST API | Expose a multipart HTTP endpoint accepting tender files (`PDF`, `XLSX`, `XLS`, scanned PDFs) and returning structured JSON. Exact endpoint URI and single vs. multi-file payload to be confirmed with official spec. | Valid multipart upload returns HTTP `200 OK` (or spec-defined status) with structured JSON; missing file part returns `400 Bad Request`. |
-| **FR-02** | Confirmed (Baseline) | HIGH | Manage temporary uploaded files securely | Persist uploaded streams only to a dedicated, isolated temporary directory using system-generated UUID filenames, and delete temp files in a `finally` block after processing completes or fails. | Original filename never forms a filesystem path; temp directory contains zero leftover files after request completion or error. |
-
-### 4.2 File Type Detection (`FR-03` to `FR-04`)
-
-| ID | Classification | Priority | Description | Expected Behavior | Acceptance Criteria Summary |
-|---|---|---|---|---|---|
-| **FR-03** | Confirmed (Baseline) | HIGH | Detect true document format beyond file extension | Inspect both extension and file magic bytes/MIME signature (e.g., `%PDF-`, ZIP/OOXML `PK` for `.xlsx`, OLE2 for `.xls`) before routing to a parser. | Spoofed extension (e.g., `.txt` renamed to `.pdf`) is rejected with a clear validation error. |
-| **FR-04** | Confirmed (Baseline) | HIGH | Distinguish text-based PDFs from scanned/image-based PDFs | Inspect extracted character density per PDF page via PDFBox; route pages lacking meaningful extractable text to the OCR pipeline (supporting mixed text+scan PDFs). | Text PDF routes to PDFBox text extractor; image-only PDF triggers OCR fallback without silent empty extraction. |
-
-### 4.3 File Validation (`FR-05` to `FR-06`)
-
-| ID | Classification | Priority | Description | Expected Behavior | Acceptance Criteria Summary |
-|---|---|---|---|---|---|
-| **FR-05** | Confirmed (Baseline) | HIGH | Reject empty, missing, unsupported, or oversized files | Validate non-null file, `size > 0`, `size <= configuredMaxSize`, and allowed format list prior to parsing. | Empty (`0` bytes) or unsupported files return `400`/`415`; oversized files return `413 Payload Too Large`. |
-| **FR-06** | Confirmed (Baseline) | HIGH | Sanitize filenames and reject corrupted/malformed containers | Strip path separators (`../`, `\`) from reported metadata and fail gracefully with a structured error if PDF/Excel headers cannot be opened. | Path traversal characters never affect filesystem operations; corrupted files return controlled `422`/`400` error JSON without server crash. |
-
-### 4.4 PDF Processing (`FR-07` to `FR-08`)
-
-| ID | Classification | Priority | Description | Expected Behavior | Acceptance Criteria Summary |
-|---|---|---|---|---|---|
-| **FR-07** | Confirmed (Baseline) | HIGH | Extract text from multi-page text-based PDFs | Read all pages sequentially using Apache PDFBox, retaining page numbers (`1..N`) as source provenance. | Multi-page PDF returns ordered text segments tagged with exact page numbers. |
-| **FR-08** | Proposed Enhancement | MEDIUM | Preserve tabular/layout structure during PDF extraction | Extract PDF text using layout-aware ordering or table-line grouping so multi-column specs and tables remain aligned for downstream extractors. | Key-value pairs and table rows across columns remain logically grouped rather than interleaved. |
-
-### 4.5 Excel Processing (`FR-09` to `FR-10`)
-
-| ID | Classification | Priority | Description | Expected Behavior | Acceptance Criteria Summary |
-|---|---|---|---|---|---|
-| **FR-09** | Confirmed (Baseline) | HIGH | Extract content from multi-sheet `.xlsx` and `.xls` workbooks | Iterate all visible sheets, rows, and cells via Apache POI, evaluating formula cached/string values and preserving sheet name, row index, and cell reference. | Both `.xlsx` and `.xls` multi-sheet files yield structured row/cell text with exact sheet/row provenance; blank sheets are handled gracefully. |
-| **FR-10** | Proposed Enhancement | MEDIUM | Handle merged cells and header-row propagation in Excel sheets | Propagate merged-cell values or header labels across spanned ranges when reading pump schedules/BOQs. | Merged pump category or parameter cells do not leave subsequent rows orphaned without context. |
-
-### 4.6 Scanned Document Processing and OCR (`FR-11` to `FR-13`)
-
-| ID | Classification | Priority | Description | Expected Behavior | Acceptance Criteria Summary |
-|---|---|---|---|---|---|
-| **FR-11** | Confirmed (Baseline) | HIGH | Perform OCR on scanned/image-based PDF documents | Render scanned PDF pages to images at configurable DPI via PDFBox and extract text using Tesseract OCR, retaining page numbers. | Scanned PDF produces readable text tagged by page number; missing Tesseract runtime produces a clear diagnostic error. |
-| **FR-12** | Confirmed — Detail Pending `[CONFIRMATION REQUIRED]` | MEDIUM | Support standalone image formats (`.png`, `.jpg`, `.tiff`) if required by spec | Accept direct image uploads and pass them through Tesseract OCR if the official Challenge 2 specification includes standalone images. | Confirmed or excluded once Challenge 2 brief is reviewed; if enabled, valid image returns OCR text without PDF wrapper. |
-| **FR-13** | Proposed Enhancement | LOW | Pre-process scanned page images prior to OCR | Apply grayscale conversion / contrast normalization / DPI scaling before Tesseract invocation to improve recognition on low-contrast scans. | Controlled benchmark shows equal or higher character legibility without distorting numeric digits. |
-
-### 4.7 Text Extraction and Normalization (`FR-14` to `FR-16`)
-
-| ID | Classification | Priority | Description | Expected Behavior | Acceptance Criteria Summary |
-|---|---|---|---|---|---|
-| **FR-14** | Confirmed (Baseline) | HIGH | Normalize whitespace, line breaks, and encoding artifacts | Clean redundant spaces, broken hyphens, control characters, and Unicode variants (e.g., `m³`, `°C`) consistently across all parsers. | Normalized text has clean spacing while preserving section boundaries and source references. |
-| **FR-15** | Confirmed (Baseline) | HIGH | Preserve numerical values and normalize engineering units safely | Standardize common unit notations (e.g., `m3/h` / `m³/h`, `kW`, `bar`, `psi`) while strictly preserving raw numeric values and original unit strings alongside normalized forms. | Numeric values (decimals, ranges, tolerances) are never rounded or altered during normalization. |
-| **FR-16** | Proposed Enhancement | MEDIUM | Segment normalized content into logical document sections | Group extracted blocks into candidate technical specification sections vs. commercial/bidding sections to improve extraction precision. | Section classifier tags candidate blocks without discarding unclassified content. |
-
-### 4.8 Pump-Specific Technical Requirement Extraction (`FR-17` to `FR-19`)
-
-| ID | Classification | Priority | Description | Expected Behavior | Acceptance Criteria Summary |
-|---|---|---|---|---|---|
-| **FR-17** | Confirmed — Detail Pending `[CONFIRMATION REQUIRED]` | HIGH | Extract core pump technical parameters | Identify and extract: pump type, flow rate, head, pressure, motor power, material specifications, operating conditions (e.g., fluid, temperature, viscosity, NPSH), and other tender technical parameters. Exact canonical field names await Challenge 2 spec. | Test tenders with known technical parameters yield accurate parameter-value pairs matching source values. |
-| **FR-18** | Confirmed (Baseline) | HIGH | Associate extracted specifications with individual pump items | Detect multiple pumps (e.g., Pump Tag `P-101`, `P-102`, line items, separate sheets/tables) and group parameters under each distinct pump entry. | A tender defining 2+ pumps outputs separate structured entries per pump without cross-contaminating parameters. |
-| **FR-19** | Confirmed (Baseline) | HIGH | Handle missing, partial, or ambiguous pump specifications explicitly | Represent absent or unparseable technical parameters as missing/null (or spec-defined marker) and attach source references to extracted items; never fabricate default engineering values. | Tenders omitting fields (e.g., no motor power stated) report them as missing rather than guessing `0` or defaults. |
-
-### 4.9 Bid Condition Extraction (`FR-20` to `FR-22`)
-
-| ID | Classification | Priority | Description | Expected Behavior | Acceptance Criteria Summary |
-|---|---|---|---|---|---|
-| **FR-20** | Confirmed — Detail Pending `[CONFIRMATION REQUIRED]` | HIGH | Extract and categorize bidding conditions | Identify and categorize: eligibility requirements, financial criteria, previous experience, certifications, submission deadlines, technical qualifications, mandatory documentation, and other commercial/legal conditions. Exact categories await Challenge 2 spec. | Sample tender clauses are captured under their corresponding categories with intact meaning. |
-| **FR-21** | Confirmed (Baseline) | HIGH | Preserve source references for every extracted bidding condition | Attach document name and page/sheet/row provenance to each extracted bidding condition item. | Every extracted condition traces back to an exact location in the uploaded tender. |
-| **FR-22** | Proposed Enhancement | LOW | Flag critical bid blockers (deadlines, mandatory certifications) | Highlight time-sensitive deadlines or mandatory compliance clauses cleanly within metadata/summary fields if permitted by final schema. | Deadlines and mandatory docs are surfaceable without altering core extracted clause text. |
-
-### 4.10 Extracted Information Validation (`FR-23` to `FR-24`)
-
-| ID | Classification | Priority | Description | Expected Behavior | Acceptance Criteria Summary |
-|---|---|---|---|---|---|
-| **FR-23** | Confirmed (Baseline) | HIGH | Validate extracted output structure and constraints before response | Run Jakarta Validation constraints and structural domain checks (e.g., valid numeric formats, non-blank provenance where required, valid schema constraints) before serializing final JSON. | Malformed internal extraction objects fail validation cleanly instead of emitting broken JSON. |
-| **FR-24** | Proposed Enhancement | MEDIUM | Emit warnings for partial extraction or low-confidence OCR/ambiguous values | Include non-fatal extraction warnings (e.g., scanned page yielded zero text, ambiguous unit) when schema allows metadata warnings. | Partial tenders still return extracted fields alongside clear warning indicators rather than failing completely. |
-
-### 4.11 Structured JSON Generation (`FR-25` to `FR-26`)
-
-| ID | Classification | Priority | Description | Expected Behavior | Acceptance Criteria Summary |
-|---|---|---|---|---|---|
-| **FR-25** | Confirmed — Schema Pending `[CONFIRMATION REQUIRED]` | HIGH | Generate schema-compliant structured JSON via Jackson | Serialize validated domain DTOs into well-formed UTF-8 JSON matching the official Analyzer Technologies Challenge 2 output schema. | Output parses cleanly as valid JSON and matches confirmed Challenge 2 schema structure and data types. |
-| **FR-26** | Confirmed (Baseline) | HIGH | Handle empty or no-match extraction results cleanly in JSON | When a valid readable tender contains no pump specs or no bidding conditions, return valid structured JSON with empty lists/null fields per schema rather than crashing. | Valid document with zero pump matches returns `200 OK` with empty structured collections (or spec-defined representation). |
-
-### 4.12 Error Handling and Processing Status (`FR-27` to `FR-28`)
-
-| ID | Classification | Priority | Description | Expected Behavior | Acceptance Criteria Summary |
-|---|---|---|---|---|---|
-| **FR-27** | Confirmed (Baseline) | HIGH | Return consistent, standardized error JSON payloads | Centralized `@RestControllerAdvice` maps validation, unsupported format, parsing, OCR runtime, and internal errors to structured JSON error responses with HTTP status codes, error codes, safe messages, and timestamps. | Every failure mode returns structured JSON without raw stack traces or uploaded document content leaks. |
-| **FR-28** | Proposed Enhancement | MEDIUM | Include processing status & metadata in response / health endpoint | Report document processing status (`SUCCESS`, `PARTIAL_SUCCESS`, `FAILED` — exact enum subject to spec) and provide a service health check endpoint for operational verification. | Health check returns `200 OK`; processing outcome accurately reflects full vs. partial vs. failed extraction. |
-
----
-
-## 5. Non-Functional Requirements
+## 8. Non-Functional Requirements
 
 > [!NOTE]
-> Per Phase 1 guidelines, numerical SLAs, throughput benchmarks, and max file size thresholds are **not invented** and are listed as **OPEN QUESTIONS** until confirmed with the official Challenge 2 brief.
+> Unspecified numerical SLA targets are marked **OPEN QUESTION** (`OQ-07`) rather than invented.
 
-| ID | Category | Priority | Requirement Description | Open Questions / Confirmation Needed |
-|---|---|---|---|---|
-| **NFR-01** | **Performance** | HIGH | Process typical tender PDFs and Excel workbooks within acceptable response times using bounded memory (streaming/page-by-page processing for PDFs and workbooks). | **OPEN QUESTION:** What are the target max file size (MB), max page count, and maximum acceptable processing latency (seconds)? |
-| **NFR-02** | **Reliability** | HIGH | Handle malformed, empty, password-protected, or partially readable documents gracefully without crashing the JVM or leaving orphaned resources/temp files. | **OPEN QUESTION:** Should password-protected PDFs/Excel files return a specific error code or attempt user-supplied passwords? |
-| **NFR-03** | **Maintainability** | HIGH | Implement as a clean modular monolith (`com.tis.tenderintelligence`) with single-responsibility classes, meaningful interfaces (`DocumentParser`, extractors), and externalized configuration properties. | None (internal engineering standard). |
-| **NFR-04** | **Scalability** | MEDIUM | Design stateless request processing (no in-memory session state across requests, isolated per-request temp files) so multiple concurrent requests do not collide and future horizontal/async scaling remains feasible. | **OPEN QUESTION:** What concurrent request load must the system handle during challenge evaluation? |
-| **NFR-05** | **Security** | HIGH | Prevent path traversal, never execute uploaded macros/scripts/embedded objects, validate MIME/magic bytes, restrict upload size, keep secrets out of Git, and avoid logging sensitive tender text at `INFO`/`ERROR`. | **OPEN QUESTION:** Are authentication/API keys required on endpoints, or is it a local/open evaluation API? |
-| **NFR-06** | **Input Validation** | HIGH | Validate all external HTTP inputs, multipart parameters, headers, file signatures, and file sizes at the API boundary before invoking parsers. | **OPEN QUESTION:** Exact multipart field name(s) and maximum upload size limit. |
-| **NFR-07** | **Error Handling** | HIGH | Provide deterministic, centralized exception handling producing consistent error JSON contracts across all endpoints and failure points. | **OPEN QUESTION:** Does Challenge 2 mandate a specific error JSON format? |
-| **NFR-08** | **Data Integrity** | HIGH | Preserve original numeric precision, decimal separators, ranges, units, and document provenance (page/sheet/row) throughout parsing, normalization, and JSON output; never fabricate missing data. | **OPEN QUESTION:** Exact rounding/unit normalization convention and missing-value marker (`null` vs `"N/A"` vs omitted). |
-| **NFR-09** | **Testability** | HIGH | Structure all parsers, normalizers, extractors, and validators for deterministic unit testing with JUnit 5/Mockito and integration testing via Spring Boot Test without requiring live external services. | **OPEN QUESTION:** Availability of official sample tender fixtures and ground-truth JSON outputs for accuracy benchmarking. |
-
----
-
-## 6. Assumptions, Open Questions, and Confirmed Baseline
-
-### 6.1 Confirmed Baseline Requirements
-- Application serves pump manufacturer **Sales Engineers** to understand tender technical requirements and bidding conditions.
-- Target technology baseline: **Java 21**, **Spring Boot 3**, **Maven**, **REST APIs**, **Apache PDFBox**, **Apache POI**, **Tesseract OCR**, **Jackson**, **Jakarta Validation**, **JUnit 5 / Mockito / Spring Boot Test**.
-- Modular monolithic architecture under `com.tis.tenderintelligence` (no microservices, Kafka, Redis, or Kubernetes).
-- Support for text-based PDFs, Excel (`.xlsx`, `.xls`), and scanned/image-based PDFs.
-- Extraction scope covers both **pump technical requirements** and **bidding conditions**, outputting **structured JSON**.
-
-### 6.2 Assumptions *(Not Official Requirements)*
-- **ASM-01:** Tender documents are primarily in **English** (requiring standard `eng` Tesseract traineddata unless multilingual tenders are confirmed).
-- **ASM-02:** A single REST API request processes one tender document synchronously within HTTP timeout limits (unless batch/async is required by Challenge 2).
-- **ASM-03:** Tesseract OCR native binary and `tessdata` will be installed/accessible in the target runtime environment and configured via Spring properties.
-- **ASM-04:** Tender documents are non-encrypted (or encrypted/password-protected files are rejected as unsupported input).
-- **ASM-05:** Extraction will combine deterministic pattern/table/keyword heuristics (and not depend on paid external LLM APIs unless explicitly permitted/needed).
-
-### 6.3 Open Questions *(Blockers for Finalizing Phase 1 & 2)*
-1. **OQ-01 (Critical):** Where is the official **Analyzer Technologies Challenge 2** specification document?
-2. **OQ-02 (Critical):** What is the exact **output JSON schema** (field names, nesting, arrays vs. objects, missing value representation, source provenance fields)?
-3. **OQ-03 (High):** What exact **input formats** are mandatory beyond `.pdf`, `.xlsx`, `.xls`, and scanned PDFs (e.g., `.docx`, `.csv`, `.png`, `.jpg`, `.tiff`, `.zip`)?
-4. **OQ-04 (High):** Does the API accept **one file per request** or **multiple files (a complete tender bundle)** per request?
-5. **OQ-05 (High):** What are the expected **endpoint paths**, HTTP methods, and multipart parameter names?
-6. **OQ-06 (Medium):** What **evaluation criteria** and accuracy benchmarks will be used to judge the solution?
-7. **OQ-07 (Medium):** What are the **maximum file size**, **page count**, **latency**, and **concurrency** expectations?
-8. **OQ-08 (Medium):** Are **unit conversions** expected (e.g., converting GPM to `m³/h`), or only unit label standardization while preserving original values?
-9. **OQ-09 (Low):** Are **multilingual** tenders or **password-protected** PDFs in scope?
+| ID | Category | Priority | Requirement Description | Status | Verification Method |
+|---|---|---|---|---|---|
+| **NFR-01** | **Performance** | `P0` | Process typical tender documents with bounded memory (page-by-page PDF rendering, streaming/iterative workbook reading). Numerical latency/size/page limits: **OPEN QUESTION (`OQ-07`)**. | `CONFIRMED_PENDING_SPEC` | Profiling / bounded-memory integration test in Phase 10–11 |
+| **NFR-02** | **Reliability** | `P0` | Handle empty, corrupted, password-protected, or partially unreadable documents without JVM crash or leaked file handles/temp files. | `CONFIRMED_BASELINE` | Negative test suite & temp-dir cleanup assertions |
+| **NFR-03** | **Maintainability** | `P0` | Follow modular monolithic package separation (`com.tis.tenderintelligence.*`), single-responsibility components, and externalized Spring configuration properties. | `CONFIRMED_BASELINE` | Architecture/code inspection & package structure review |
+| **NFR-04** | **Scalability** | `P1` | Maintain stateless request execution with isolated per-request UUID temp storage so concurrent requests do not collide. Concurrency target: **OPEN QUESTION (`OQ-07`)**. | `CONFIRMED_PENDING_SPEC` | Concurrent request integration test in Phase 11 |
+| **NFR-05** | **Security** | `P0` | Prevent path traversal, validate magic bytes, enforce configurable upload limits, never execute macros/scripts, keep secrets out of Git, and avoid logging sensitive tender contents. Auth requirement: **OPEN QUESTION (`OQ-05`)**. | `CONFIRMED_BASELINE` | Security negative tests & log inspection |
+| **NFR-06** | **Input Validation** | `P0` | Validate multipart presence, headers, file size bounds, and file signatures at the API boundary before invoking parsers. | `CONFIRMED_BASELINE` | Boundary API tests via MockMvc |
+| **NFR-07** | **Error Handling** | `P0` | Map all handled and unexpected exceptions centrally to deterministic HTTP status codes and safe JSON error DTOs. | `CONFIRMED_BASELINE` | `@RestControllerAdvice` unit & MockMvc tests |
+| **NFR-08** | **Data Integrity** | `P0` | Preserve raw numerical precision, units, ranges, and source provenance throughout the pipeline; never fabricate missing data. | `CONFIRMED_BASELINE` | Normalizer & extractor unit tests with exact assertions |
+| **NFR-09** | **Testability** | `P0` | Decouple parsing, normalization, extraction, and validation behind clean units testable offline with JUnit 5, Mockito, and Spring Boot Test. Official fixtures: **OPEN QUESTION (`OQ-06`)**. | `CONFIRMED_BASELINE` | Automated `mvn test` / `mvn verify` execution (Phase 03+) |
 
 ---
 
-## 7. Related Phase 1 Documents
+## 9. Constraints
 
-- [USER_WORKFLOWS.md](file:///c:/Users/Mahesh/Desktop/Tender%20Intelligence%20System/project-management/USER_WORKFLOWS.md) — End-to-end Sales Engineer workflow, alternative flows, and failure scenarios.
-- [INPUT_OUTPUT_SPECIFICATION.md](file:///c:/Users/Mahesh/Desktop/Tender%20Intelligence%20System/project-management/INPUT_OUTPUT_SPECIFICATION.md) — Detailed input complexity analysis and output data requirements (schema marked pending).
-- [ACCEPTANCE_CRITERIA.md](file:///c:/Users/Mahesh/Desktop/Tender%20Intelligence%20System/project-management/ACCEPTANCE_CRITERIA.md) — Testable acceptance criteria mapped to `FR-*`, `NFR-*`, and workflow scenarios.
-- [RISK_REGISTER.md](file:///c:/Users/Mahesh/Desktop/Tender%20Intelligence System/project-management/RISK_REGISTER.md) — Technical and business risks with mitigations.
+1. **Source of Truth:** The official **Analyzer Technologies Challenge 2** specification governs final JSON schemas, supported formats, API contracts, and evaluation criteria.
+2. **Technology Baseline:** Java 21, Spring Boot 3, Maven, Apache PDFBox, Apache POI, Tesseract OCR, Jackson, Jakarta Validation, JUnit 5, Mockito, Spring Boot Test.
+3. **Architectural Constraint:** Modular monolithic architecture only; avoid microservices, Kafka, Redis, Kubernetes, or unnecessary frontend/LLM complexity unless officially required.
+4. **Phased Delivery:** Business implementation (Phase 03+) must not start before Phase 01 review and Phase 02 architecture design.
+5. **Security Constraint:** Uploaded files must never be executed or stored using untrusted client paths.
+
+---
+
+## 10. Assumptions *(Not Official Requirements)*
+
+- **ASM-01:** Tender documents are predominantly in **English** (`eng` Tesseract language pack baseline).
+- **ASM-02:** MVP request processing is synchronous per single tender file within standard HTTP request lifecycles.
+- **ASM-03:** Tesseract OCR native binaries and `tessdata` will be available on the host (or configured path) when Phase 05 OCR runs.
+- **ASM-04:** Tender documents are unencrypted; password-protected files will be rejected with a structured error.
+- **ASM-05:** Extraction relies on deterministic parsing, rule/pattern matching, and structural table analysis rather than paid external LLM APIs.
+- **ASM-06:** Configurable upload size and page-count safety bounds can be externalized in `application.yml` until official limits are provided.
+
+---
+
+## 11. Dependencies
+
+| Dependency | Type | Purpose / Impact |
+|---|---|---|
+| Official Analyzer Technologies Challenge 2 Brief | External Specification | Required to unblock `OQ-01`–`OQ-09` and lock exact JSON schema & API contract |
+| Java 21 JDK & Apache Maven | Build / Runtime | Required in Phase 03+ to compile, package, and run tests |
+| Spring Boot 3 (Web, Validation, Test) | Framework | REST endpoints, DI, configuration properties, Jackson, Jakarta Validation |
+| Apache PDFBox | Library | PDF text extraction and PDF-to-image rendering |
+| Apache POI | Library | `.xlsx` and `.xls` spreadsheet parsing |
+| Tesseract OCR (native + Java wrapper) | External Native / Library | OCR text extraction from scanned PDF pages |
+| Sample Tender Documents | Test Data | Required to benchmark extraction rules against realistic pump tenders |
+
+---
+
+## 12. Open Questions (`OQ-01` through `OQ-09`)
+
+**Allowed Statuses:** `RESOLVED` | `PROPOSED` | `NEEDS USER CONFIRMATION` | `BLOCKING` | `NON-BLOCKING`
+
+| ID | Question | Current Status | Proposed Default | Evidence | Impact | Required Action |
+|---|---|---|---|---|---|---|
+| **OQ-01** | Where is the official **Analyzer Technologies Challenge 2** specification document? | `BLOCKING` | None — official brief cannot be assumed | Inspected entire workspace; only governance/architecture docs exist (`git log` shows `4d16b9a`, `9b72675`) | Blocks `TIS-002B` reconciliation, final `API_DESIGN.md`, and freezing exact schemas (`FR-01`, `FR-17`, `FR-20`, `FR-25`) | User must provide or confirm the official Challenge 2 specification |
+| **OQ-02** | What is the exact **output JSON schema** (field names, nesting, arrays vs. objects, missing-value representation, source provenance fields)? | `BLOCKING` | Provisional conceptual model documented in `INPUT_OUTPUT_SPECIFICATION.md` (not frozen) | `REQUIREMENTS.md`, `API_DESIGN.md`, and `INPUT_OUTPUT_SPECIFICATION.md` all mark schema pending | Blocks Phase 03/09 DTO classes (`dto`), Jackson annotations, and JSON schema tests (`FR-25`) | User must confirm official output JSON schema from Challenge 2 brief |
+| **OQ-03** | What exact **input formats** are mandatory beyond `.pdf`, `.xlsx`, `.xls`, and scanned PDFs (e.g., `.docx`, `.csv`, `.png`, `.jpg`, `.tiff`, `.zip`)? | `NEEDS USER CONFIRMATION` | Baseline `.pdf`, `.xlsx`, `.xls`, and scanned PDFs; keep `DocumentParser` extensible (`NON-BLOCKING` for Phase 2) | Confirmed formats appear in Charter and Phase 1 context; extra formats not confirmed | Affects parser components (`FR-12`) and boundary `FileValidator` allow-list (`FR-05`) | User confirms whether `.docx`, `.csv`, standalone images, or archives are required |
+| **OQ-04** | Does the API accept **one file per request** or **multiple files (a complete tender bundle)** per request? | `NEEDS USER CONFIRMATION` | Single-file multipart upload in MVP, designed cleanly in `service` to allow bundle extension (`NON-BLOCKING` for Phase 2) | Phase 1 context describes tender document upload without specifying batch API | Affects `TenderController` signature, cross-document aggregation, and provenance (`FR-01`) | User confirms single-file vs. multi-file tender bundle requirement |
+| **OQ-05** | What are the expected **endpoint paths**, HTTP methods, and multipart parameter names (and is REST API or CLI expected, or auth required)? | `NEEDS USER CONFIRMATION` | Stateless Spring Boot REST API (`POST` multipart upload) kept provisional in `API_DESIGN.md` (`NON-BLOCKING` for Phase 2) | Project tech stack specifies REST APIs; exact URI/auth not specified | Affects `controller`, Postman tests, and client contract (`FR-01`, `NFR-05`, `NFR-06`) | User confirms expected interface, routes, field names, and auth rules |
+| **OQ-06** | What **evaluation criteria** and accuracy benchmarks will be used to judge the solution? | `NEEDS USER CONFIRMATION` | Verify JSON validity, zero fabrication, provenance accuracy, and unit/integration pass rates on representative fixtures (`NON-BLOCKING`) | `TESTING_STRATEGY.md` defines QA levels; no official scoring rubric in repo | Affects Phase 11 QA benchmarks and extractor tuning priorities (`NFR-09`) | User provides official evaluation rubric and/or sample tender fixtures |
+| **OQ-07** | What are the **maximum file size**, **page count**, **latency**, and **concurrency** expectations? | `PROPOSED` | Externalize configurable max file size, max page limit, and OCR DPI in `application.yml` (`NON-BLOCKING`) | `NFR-01` and `NFR-04` identify configurable limits as open targets | Affects Spring multipart config, JVM memory strategy, and Phase 11 stress bounds (`FR-05`, `NFR-01`) | User confirms any official size/page/SLA constraints; otherwise use configurable defaults |
+| **OQ-08** | Are **unit conversions** expected (e.g., converting GPM to `m³/h`), or only unit label standardization while preserving original values? | `PROPOSED` | Standardize unit notation labels (e.g., `m3/h` → `m³/h`) and always preserve original raw value + unit (`NON-BLOCKING`) | `ADR-010` and `RSK-T05` require zero distortion of original tender numbers | Affects `TextNormalizer` and pump parameter output model (`FR-15`) | User confirms whether mathematical unit conversion is desired or discouraged |
+| **OQ-09** | Are **multilingual** tenders or **password-protected** PDFs in scope? | `PROPOSED` | English (`eng`) OCR baseline (`ASM-01`) and reject encrypted files with structured `422`/`400` error (`ASM-04`) (`NON-BLOCKING`) | `USER_WORKFLOWS.md` (`FAIL-07`) and `REQUIREMENTS.md` (`ASM-01`, `ASM-04`) | Affects Tesseract `tessdata` packaging and parser encryption handling (`NFR-02`, `FR-11`) | User confirms if non-English tenders or encrypted documents must be supported |
+
+---
+
+## 13. Related Phase 1 Documents
+
+- [USER_WORKFLOWS.md](USER_WORKFLOWS.md) — Complete workflow definitions across normal, alternative, and failure paths.
+- [INPUT_OUTPUT_SPECIFICATION.md](INPUT_OUTPUT_SPECIFICATION.md) — Input formats, complexity analysis, and provisional conceptual output models.
+- [ACCEPTANCE_CRITERIA.md](ACCEPTANCE_CRITERIA.md) — Traceable, measurable acceptance criteria (`AC-*`) separated by MVP, enhancements, and spec-pending items.
+- [RISK_REGISTER.md](RISK_REGISTER.md) — Technical and business risks.
+- [DECISION_LOG.md](DECISION_LOG.md) — Architectural and governance decisions.

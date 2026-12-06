@@ -1,55 +1,64 @@
 # Data Flow: Tender Intelligence System (TIS)
 
-**Status:** Baseline Flow (Pending Phase 02 Finalization & Challenge 2 Specification)  
+**Status:** Phase 2 Provisional Data Flow — Final Output DTO Mapping Pending `OQ-02`  
 **Last Updated:** 2026-12-06
 
 ---
 
-## 1. End-to-End Processing Pipeline
+## 1. End-to-End Request Sequence
 
-```text
-1. Client Upload (HTTP Multipart)
-        │
-        ▼
-2. Input & Security Validation
-   - Check non-empty file, size bounds, allowed extension/signature
-   - Sanitize metadata; allocate controlled UUID temp file
-        │
-        ▼
-3. Document Parsing (with Provenance)
-   ├── Text PDF  ──▶ Apache PDFBox ──▶ Page-indexed text segments
-   ├── Excel     ──▶ Apache POI    ──▶ Sheet/Row/Cell-indexed segments
-   └── Scan PDF  ──▶ PDFBox + Tesseract OCR ──▶ Page-indexed OCR segments
-        │
-        ▼
-4. Text Normalization
-   - Whitespace & encoding cleanup
-   - Unit standardization (preserving original raw value + source ref)
-   - Section / block organization
-        │
-        ├───────────────────────────────┐
-        ▼                               ▼
-5a. Pump Requirement Extraction    5b. Bidding Condition Extraction
-   - Group specs by pump item         - Categorize clauses & criteria
-   - Handle missing values            - Identify mandatory documents
-   - Retain source references         - Retain source references
-        │                               │
-        └───────────────┬───────────────┘
-                        ▼
-6. Output Assembly & Validation
-   - Map domain models to Challenge 2 response DTOs
-   - Validate via Jakarta Validation
-   - Serialize to JSON via Jackson
-   - Clean up temporary files in finally block
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Sales Engineer / Client
+    participant Ctrl as TenderController
+    participant Svc as TenderProcessingService
+    participant Val as FileValidator & OutputValidator
+    participant Temp as TempFileStorageService
+    participant Router as DocumentParserRouter
+    participant Norm as TextNormalizer
+    participant Pump as PumpRequirementExtractor
+    participant Bid as BiddingConditionExtractor
+
+    Client->>Ctrl: POST multipart tender file (provisional)
+    Ctrl->>Svc: processTender(MultipartFile)
+    Svc->>Val: validateUpload(file)
+    Val-->>Svc: Validated DocumentFormat + sanitized name
+    Svc->>Temp: storeIsolatedTempFile(file)
+    Temp-->>Svc: Path (UUID temp file)
+    Svc->>Router: parse(tempFile, format, sanitizedName)
+    Router-->>Svc: ParsedDocument (segments + SourceReference)
+    Svc->>Norm: normalize(parsedDocument)
+    Norm-->>Svc: NormalizedDocument (raw + normalized + units)
+    Svc->>Pump: extract(normalizedDocument)
+    Pump-->>Svc: List of PumpSpecification (with provenance)
+    Svc->>Bid: extract(normalizedDocument)
+    Bid-->>Svc: List of BiddingCondition (with provenance)
+    Svc->>Val: validateOutput(responseDto)
+    Val-->>Svc: Validated TenderAnalysisResponse
+    Svc->>Temp: deleteTempFile(tempPath) in finally
+    Svc-->>Ctrl: TenderAnalysisResponse
+    Ctrl-->>Client: HTTP 200 OK (application/json)
 ```
 
 ---
 
-## 2. Provenance / Source Reference Flow
+## 2. Data Transformation Stages
 
-Every extracted data point must retain a traceable reference back to the input document, such as:
-- Document filename (sanitized logical name)
-- Page number (for text PDF and scanned PDF)
-- Sheet name, row index, and cell reference (for Excel workbooks)
+| Stage | Input Data | Transformation | Output Data | Provenance Preserved |
+|---|---|---|---|---|
+| **1. Boundary Validation** | `MultipartFile` | Check presence, `size > 0`, `size <= max`, extension + magic bytes, sanitize name | `ValidatedUpload` | `sanitizedFilename` |
+| **2. Isolated Storage** | Stream bytes | Write to `<tempDir>/<uuid>.<ext>` | `Path tempFile` | Logical filename carried separately |
+| **3. Document Parsing** | `tempFile` + `DocumentFormat` | PDFBox (`PDF_TEXT`), POI (`XLSX`/`XLS`), or PDFBox+Tesseract (`PDF_SCANNED`/`PDF_MIXED`) | `ParsedDocument` (`List<DocumentSegment>`) | `pageNumber` (PDF/OCR) or `sheetName`, `rowIndex`, `cellRef` (Excel) |
+| **4. Normalization** | `ParsedDocument` | Clean whitespace/encoding, standardize unit labels without altering raw digits | `NormalizedDocument` | Segment-level `SourceReference` preserved 1:1 |
+| **5. Parallel-Independent Extraction** | `NormalizedDocument` | `PumpRequirementExtractor` groups per pump; `BiddingConditionExtractor` categorizes clauses; detects missing & conflicting values | `TenderExtractionResult` | Every `ExtractedValue` & `BiddingCondition` holds `SourceReference` |
+| **6. Mapping & Output Validation** | `TenderExtractionResult` | Map `model` → provisional `dto`; run Jakarta `Validator` | Validated `TenderAnalysisResponse` | Provenance projected per Challenge 2 schema (`OQ-02`) |
+| **7. Serialization & Cleanup** | Validated DTO | Jackson serializes UTF-8 JSON; `finally` deletes `tempFile` | HTTP `200 OK` JSON | Zero temp files retained on disk |
 
-*Exact source-reference serialization format in the final JSON response is **AWAITING SPECIFICATION REVIEW**.*
+---
+
+## 3. Provenance, Missing & Conflicting Data Flow
+
+- **Immutable Provenance:** Parsers create `SourceReference` objects at read time; normalizers and extractors pass them through without re-indexing.
+- **Zero Fabrication:** When a pump parameter or bidding condition is absent, the extractor records `ExtractionStatus.MISSING` (or leaves the field `null`/empty per schema) instead of inventing defaults.
+- **Conflict Retention:** When multiple locations report different values for the same pump field, `ExtractedValue` retains `ExtractionStatus.CONFLICTING`, all candidate values with their respective `SourceReference`s, and appends an `ExtractionWarning`.

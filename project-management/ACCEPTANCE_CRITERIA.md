@@ -1,63 +1,61 @@
 # Acceptance Criteria: Tender Intelligence System (TIS)
 
-**Document Status:** Phase 1 Baseline — Pending Official Challenge 2 Schema & SLA Confirmation  
+**Document Status:** Complete with Documented Assumptions — Schema & Spec Confirmation Pending  
 **Last Updated:** 2026-12-06  
-**Linked Specification:** [REQUIREMENTS.md](file:///c:/Users/Mahesh/Desktop/Tender%20Intelligence%20System/project-management/REQUIREMENTS.md)
+**Linked Specification:** [REQUIREMENTS.md](REQUIREMENTS.md)
 
-> [!IMPORTANT]
-> Criteria marked `[CONFIRMATION REQUIRED]` define verifiable behavior structurally, while exact field names, HTTP routes, or numerical thresholds must be confirmed against the official **Analyzer Technologies Challenge 2** specification before Phase 03/04 implementation.
-
----
-
-## 1. Functional Acceptance Criteria Matrix
-
-| Req ID | Scenario / Condition | Verifiable Acceptance Criteria | Confirmation Status |
-|---|---|---|---|
-| **FR-01** | Valid multipart tender upload | Submitting a supported `.pdf`, `.xlsx`, or `.xls` via the upload endpoint returns HTTP `200 OK` with `Content-Type: application/json` and a valid JSON body. | Route/field names `[CONFIRMATION REQUIRED]` |
-| **FR-01** | Missing file parameter | Submitting a multipart request with no `file` part returns HTTP `400 Bad Request` with structured error JSON. | Confirmed Baseline |
-| **FR-02** | Temp file security & cleanup | Uploaded file bytes are written only under the configured temporary working directory using a generated UUID name; after both successful and failed requests, zero temporary files remain in that directory. | Confirmed Baseline |
-| **FR-03** | Spoofed file extension | Uploading a plain-text or executable file renamed to `.pdf` or `.xlsx` fails magic-byte/container verification and returns HTTP `400`/`415` without invoking parsers. | Confirmed Baseline |
-| **FR-04** | Text PDF vs. Scanned PDF routing | A native text PDF routes to PDFBox text extraction without invoking OCR; an image-only PDF with zero/negligible extractable text routes to Tesseract OCR; a mixed PDF invokes OCR only on image-only pages. | Confirmed Baseline |
-| **FR-05** | Empty (`0`-byte) upload | Uploading a `0`-byte file returns HTTP `400 Bad Request` with a clear validation message (`EMPTY_FILE`). | Confirmed Baseline |
-| **FR-05** | Oversized file upload | Uploading a file exceeding the configured max size returns HTTP `413 Payload Too Large` without exhausting JVM heap. | Max MB threshold `[CONFIRMATION REQUIRED]` |
-| **FR-05** | Unsupported format upload | Uploading an unsupported extension/type (e.g., `.exe`, `.mp4`, or unapproved format) returns HTTP `415 Unsupported Media Type` (or `400`). | Exact supported list `[CONFIRMATION REQUIRED]` |
-| **FR-06** | Path traversal filename | Uploading a file named `../../evil.pdf` or `C:\temp\a.pdf` never writes outside the controlled temp directory and sanitizes the filename in metadata/logs. | Confirmed Baseline |
-| **FR-06** | Corrupted PDF or Excel container | Uploading a truncated or corrupt `.pdf`/`.xlsx`/`.xls` returns HTTP `422 Unprocessable Entity` (or `400`) with a structured error payload and zero unhandled exceptions. | Confirmed Baseline |
-| **FR-07** | Multi-page text PDF parsing | A 5-page text PDF yields extracted text segments for pages 1–5 with each segment retaining its exact page number (`1..5`). | Confirmed Baseline |
-| **FR-08** | Layout-preserving PDF tables | Key-value and tabular pump parameters across PDF columns remain associated with their row labels after extraction. | Proposed Enhancement |
-| **FR-09** | Multi-sheet `.xlsx` & `.xls` parsing | Both `.xlsx` and `.xls` workbooks with 2+ sheets extract text/cell values per sheet, evaluate formula values cleanly, and tag provenance (`sheetName`, `rowNumber`, `cellRef`). | Confirmed Baseline |
-| **FR-10** | Merged cells in Excel | Merged header/category cells in pump schedules propagate context to associated rows rather than producing orphaned blanks. | Proposed Enhancement |
-| **FR-11** | Scanned PDF OCR parsing | A scanned PDF produces extracted text tagged by page number via Tesseract OCR; if Tesseract binary/tessdata is unavailable, a clear `500` configuration error is returned without crashing. | Confirmed Baseline |
-| **FR-12** | Standalone image upload | If confirmed in Challenge 2 brief, `.png`/`.jpg`/`.tiff` files process via OCR identically to scanned PDF pages. | `[CONFIRMATION REQUIRED]` |
-| **FR-13** | OCR image preprocessing | Preprocessing improves or preserves digit/text accuracy on low-contrast scanned fixtures without corrupting numbers. | Proposed Enhancement |
-| **FR-14** | Whitespace & encoding normalization | Irregular newlines, tabs, multiple spaces, and common Unicode symbols (`m³`, `°C`) are normalized cleanly while preserving logical line/section breaks. | Confirmed Baseline |
-| **FR-15** | Numeric & unit integrity | Values like `125.5 m3/h`, `45.0 m`, `16 bar`, `15–20 °C` retain exact digits and decimals after normalization; raw values/units remain traceable. | Confirmed Baseline |
-| **FR-16** | Logical section segmentation | Technical specification blocks and commercial/bidding blocks are separated into logical sections before extraction. | Proposed Enhancement |
-| **FR-17** | Pump technical parameter extraction | Given a tender containing pump specs (type, flow rate, head, pressure, motor power, materials, operating conditions), extracted values match the document's ground truth. | Canonical field list `[CONFIRMATION REQUIRED]` |
-| **FR-18** | Multi-pump disambiguation | Given a tender specifying multiple pumps (e.g., `P-101` and `P-102`), the output contains separate pump objects/entries with parameters accurately linked to each pump. | Confirmed Baseline |
-| **FR-19** | Missing/ambiguous pump fields | When a parameter (e.g., `motorPower`) is absent in the tender, the output marks it missing/`null` (per schema) and never invents a default value. | Missing marker `[CONFIRMATION REQUIRED]` |
-| **FR-20** | Bidding condition extraction | Given a tender with eligibility, financial criteria, experience, certifications, deadlines, technical qualifications, and mandatory documents, all present categories are extracted accurately. | Exact categories `[CONFIRMATION REQUIRED]` |
-| **FR-21** | Source provenance preservation | Every extracted pump parameter/object and bidding condition retains a verifiable reference to its source (file, page, or sheet/row). | Provenance schema `[CONFIRMATION REQUIRED]` |
-| **FR-22** | Critical bid blocker flags | Deadlines and mandatory compliance items are identifiable without altering original extracted clause wording. | Proposed Enhancement |
-| **FR-23** | Output model validation | Output DTOs pass Jakarta Validation constraints prior to serialization; invalid internal states trigger controlled validation handling rather than malformed JSON. | Confirmed Baseline |
-| **FR-24** | Partial extraction warnings | Unreadable pages or ambiguous units produce non-fatal warnings while still returning successfully extracted data. | Proposed Enhancement |
-| **FR-25** | Challenge-compliant JSON output | Generated JSON passes JSON syntax parsing and conforms 100% to the official Challenge 2 JSON schema. | Official Schema `[CONFIRMATION REQUIRED]` |
-| **FR-26** | Valid document with zero matches | Uploading a valid PDF/Excel containing irrelevant text (no pump specs or bid conditions) returns HTTP `200 OK` with empty collections/nulls per schema. | Confirmed Baseline |
-| **FR-27** | Standardized error JSON | All `4xx`/`5xx` error responses share a consistent JSON error DTO containing status, error code, safe message, and timestamp, with no stack traces or raw file dumps. | Error schema `[CONFIRMATION REQUIRED]` |
-| **FR-28** | Processing status & health endpoint | Health endpoint returns `200 OK`; extraction response conveys accurate processing status if included in schema. | Proposed Enhancement |
+> [!NOTE]
+> No application code exists yet (Phase 03 has not started). Therefore, all runtime/automated checks below currently have status `NOT_IMPLEMENTED`. Nothing is marked `PASSED` or `VERIFIED`.
 
 ---
 
-## 2. Non-Functional Acceptance Criteria
+## 1. MVP Acceptance Criteria (`P0` Baseline)
 
-| Req ID | Verification Method | Acceptance Criteria |
-|---|---|---|
-| **NFR-01** | Integration benchmark (Phase 10/11) | Single-document processing completes within Challenge-approved latency without `OutOfMemoryError` *(numerical SLA: **OPEN QUESTION**)*. |
-| **NFR-02** | Negative test suite (Phase 04/05/11) | 100% of tested corrupt, empty, and malformed inputs fail gracefully with structured errors and leave temp storage clean. |
-| **NFR-03** | Architecture/code inspection (Phase 03–12) | Zero cyclic package dependencies; all configuration paths externalized in `application.yml`/properties. |
-| **NFR-04** | Concurrency integration test (Phase 11) | Concurrent uploads of distinct files execute without cross-request data leakage or temp-file collisions. |
-| **NFR-05** | Security negative tests & log audit | Path traversal payloads blocked; no uploaded macro execution; logs contain zero full tender text dumps or secrets. |
-| **NFR-06** | Boundary API tests (Phase 04/11) | Missing parts, invalid headers, spoofed MIME types, and `maxSize + 1` byte payloads are rejected deterministically. |
-| **NFR-07** | Exception handler unit/API tests | Every custom and unexpected exception maps to the standardized error DTO with appropriate HTTP status. |
-| **NFR-08** | Extraction accuracy & unit tests | Numeric precision and provenance match input fixtures 100% with zero fabricated values. |
-| **NFR-09** | Maven build (`mvn test` / `mvn verify`) | Automated JUnit 5 + Mockito + Spring Boot Test suites execute offline without manual setup (mocked OCR/unit tests) and achieve 100% pass rate. |
+| ID | Requirement Ref | Expected Behavior | Verification Method | Priority | Status |
+|---|---|---|---|---|---|
+| **AC-001** | `FR-01`, `NFR-06` | Missing multipart file part in upload request returns HTTP `400 Bad Request` with standardized JSON error payload. | MockMvc API negative test | `P0` | `NOT_IMPLEMENTED` |
+| **AC-002** | `FR-02`, `NFR-02` | Uploaded stream is written only inside the configured isolated temp directory using a generated UUID filename; temp directory has 0 leftover files after both success and error responses. | Integration test asserting directory state post-request | `P0` | `NOT_IMPLEMENTED` |
+| **AC-003** | `FR-03`, `NFR-05` | Uploading a file with spoofed extension (e.g., plain text renamed to `.pdf` or `.xlsx`) fails magic-byte/container inspection and returns `415`/`400` without invoking parsers. | Unit & MockMvc negative test | `P0` | `NOT_IMPLEMENTED` |
+| **AC-004** | `FR-04` | Native text PDF routes to PDFBox text extraction without OCR; image-only PDF routes to Tesseract OCR; mixed PDF invokes OCR only on pages lacking extractable text. | Unit test with Mockito verifying parser routing | `P0` | `NOT_IMPLEMENTED` |
+| **AC-005** | `FR-05`, `NFR-06` | Uploading a `0`-byte file returns `400 Bad Request` (`EMPTY_FILE`); uploading an unsupported format returns `415` (or `400`). | MockMvc boundary test | `P0` | `NOT_IMPLEMENTED` |
+| **AC-006** | `FR-06`, `NFR-05` | Filenames containing path traversal patterns (`../../file.pdf`, `C:\...`) never write outside temp storage and are sanitized in logs/metadata. | Security unit test | `P0` | `NOT_IMPLEMENTED` |
+| **AC-007** | `FR-06`, `NFR-02` | Corrupted/truncated PDF or Excel containers fail cleanly with `422`/`400` structured error JSON and zero unhandled exceptions. | Negative parser unit & API test | `P0` | `NOT_IMPLEMENTED` |
+| **AC-008** | `FR-07` | Multi-page text PDF extracts ordered text segments for pages `1..N`, each preserving exact page number provenance. | PDFBox unit test on multi-page PDF | `P0` | `NOT_IMPLEMENTED` |
+| **AC-009** | `FR-09` | Multi-sheet `.xlsx` and `.xls` workbooks extract visible sheets, rows, and cells (including cached formula values) with `sheetName`, `rowIndex`, and `cellRef` provenance; blank sheets do not crash. | POI unit tests on `.xlsx` & `.xls` fixtures | `P0` | `NOT_IMPLEMENTED` |
+| **AC-010** | `FR-11`, `NFR-02` | Scanned PDF pages render via PDFBox and extract OCR text via Tesseract with page numbers; unavailable Tesseract binary/`tessdata` returns structured `500` diagnostic error. | OCR unit test (mocked engine) & local integration test | `P0` | `NOT_IMPLEMENTED` |
+| **AC-011** | `FR-14`, `FR-15`, `NFR-08` | Whitespace/line-break normalization cleans formatting while preserving exact digits, decimals, ranges (`100-120`), and original unit strings (`m³/h`, `GPM`, `bar`, `°C`). | Normalizer unit tests with exact assertions | `P0` | `NOT_IMPLEMENTED` |
+| **AC-012** | `FR-18` | A tender containing 2+ distinct pumps produces separate structured pump entries without cross-contaminating parameters between pumps. | Multi-pump extractor unit test | `P0` | `NOT_IMPLEMENTED` |
+| **AC-013** | `FR-19`, `NFR-08` | Absent or unstated pump parameters remain explicitly missing/`null` (per schema) and are never defaulted to `0` or fabricated values. | Sparse-tender extractor unit test | `P0` | `NOT_IMPLEMENTED` |
+| **AC-014** | `FR-21`, `NFR-08` | Every extracted pump requirement and bidding condition carries traceable source provenance (document name, page number, or sheet/row/cell). | Extractor unit tests asserting provenance fields | `P0` | `NOT_IMPLEMENTED` |
+| **AC-015** | `FR-23` | Output DTOs pass Jakarta Validation checks prior to serialization; invalid internal output states are caught and mapped to controlled `500` error JSON. | Validator unit tests | `P0` | `NOT_IMPLEMENTED` |
+| **AC-016** | `FR-26` | A valid, readable document containing zero pump specifications or bidding conditions returns `200 OK` with empty structured collections rather than an error. | Integration test with irrelevant valid PDF | `P0` | `NOT_IMPLEMENTED` |
+| **AC-017** | `FR-27`, `NFR-05`, `NFR-07` | All `4xx`/`5xx` responses emit consistent structured error JSON containing HTTP status, error code, safe message, and timestamp, with zero stack traces or raw tender text dumps. | `@RestControllerAdvice` & MockMvc tests + log check | `P0` | `NOT_IMPLEMENTED` |
+| **AC-018** | `NFR-03`, `NFR-09` | Modular package boundaries (`com.tis.tenderintelligence.*`) have no circular dependencies, externalize environment config, and `mvn verify` passes offline. | Maven build & architecture inspection (Phase 03+) | `P0` | `NOT_IMPLEMENTED` |
+
+---
+
+## 2. Important Enhancements (`P1` / `P2` Proposed Criteria)
+
+| ID | Requirement Ref | Expected Behavior | Verification Method | Priority | Status |
+|---|---|---|---|---|---|
+| **AC-101** | `FR-08` | Tabular/multi-column PDF datasheets keep row parameter labels aligned with their corresponding values during extraction. | PDF layout unit test | `P1` | `NOT_IMPLEMENTED` |
+| **AC-102** | `FR-10` | Merged header/category cells in Excel pump schedules propagate context across spanned rows. | POI merged-cell unit test | `P1` | `NOT_IMPLEMENTED` |
+| **AC-103** | `FR-16` | Logical section segmentation separates candidate technical specs from commercial/bidding clauses without dropping unclassified text. | Sectionizer unit test | `P1` | `NOT_IMPLEMENTED` |
+| **AC-104** | `FR-24` | Partial extraction issues (e.g., unreadable scan page, conflicting parameter values, ambiguous unit) emit non-fatal warnings while preserving valid extracted items. | Partial/conflicting fixture unit test | `P1` | `NOT_IMPLEMENTED` |
+| **AC-105** | `FR-28` | Service health endpoint returns `200 OK`; response metadata reports processing outcome (`SUCCESS` / `PARTIAL_SUCCESS` / `FAILED`) if schema permits. | MockMvc health & integration test | `P1` | `NOT_IMPLEMENTED` |
+| **AC-106** | `NFR-04` | Concurrent document uploads execute independently without cross-request data leakage or temp-file collisions. | Concurrent integration test (Phase 11) | `P1` | `NOT_IMPLEMENTED` |
+| **AC-107** | `FR-13` | Optional grayscale/contrast preprocessing preserves or improves OCR digit accuracy on low-contrast scanned fixtures. | Controlled OCR fixture comparison | `P2` | `NOT_IMPLEMENTED` |
+| **AC-108** | `FR-22` | Critical submission deadlines and mandatory certifications are flagged in metadata without altering extracted clause wording. | Bid extractor unit test | `P2` | `NOT_IMPLEMENTED` |
+
+---
+
+## 3. Criteria Awaiting Official Specification Confirmation
+
+| ID | Requirement Ref | Expected Behavior (Pending Official Confirmation) | Open Question Ref | Priority | Status |
+|---|---|---|---|---|---|
+| **AC-201** | `FR-01`, `NFR-06` | Valid tender upload uses the officially specified HTTP method, endpoint URI, multipart parameter name(s), and single/multi-file contract, returning HTTP `200 OK` JSON. | `OQ-04`, `OQ-05` | `P0` | `AWAITING_SPEC_CONFIRMATION` |
+| **AC-202** | `FR-05`, `NFR-01` | Uploads exceeding the officially confirmed maximum file size or page-count threshold return `413 Payload Too Large` and complete within target latency bounds. | `OQ-07` | `P0` | `AWAITING_SPEC_CONFIRMATION` |
+| **AC-203** | `FR-12` | Any additional input formats mandated by Challenge 2 (e.g., standalone images, `.docx`, `.csv`) are supported by dedicated parsers or explicitly excluded if not required. | `OQ-03` | `P1` | `AWAITING_SPEC_CONFIRMATION` |
+| **AC-204** | `FR-17`, `FR-20` | Extracted pump parameter fields and bidding condition categories match the canonical taxonomy and accuracy criteria defined in Challenge 2. | `OQ-02`, `OQ-06` | `P0` | `AWAITING_SPEC_CONFIRMATION` |
+| **AC-205** | `FR-25` | Serialized output JSON passes 100% schema validation (field names, nesting, types, unit representation, missing-value convention, provenance format) against the official Challenge 2 JSON schema. | `OQ-02`, `OQ-08` | `P0` | `AWAITING_SPEC_CONFIRMATION` |
+| **AC-206** | `FR-27`, `NFR-07` | Error JSON format and encrypted/multilingual document behavior match any official Challenge 2 error-contract or scope rules. | `OQ-05`, `OQ-09` | `P0` | `AWAITING_SPEC_CONFIRMATION` |

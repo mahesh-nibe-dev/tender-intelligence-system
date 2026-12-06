@@ -123,3 +123,127 @@ NOT RUN (Phase 1 documentation deliverable; awaiting user review and official Ch
 
 ### Git Status:
 - Uncommitted local changes across 8 files in `project-management/`; awaiting user review and commit authorization.
+
+
+---
+
+## Development Entry: 2026-12-06 09:28 IST
+
+### Phase:
+Phase 01: Requirement Analysis (Audit, Open-Question Analysis, Consistency Review & Phase 1 Finalization)
+
+### Tasks Completed:
+- Conducted full repository audit of all 29 workspace files and Git history (`4d16b9a`, `9b72675`), confirming clean `main` branch and no official Challenge 2 specification file in the workspace.
+- Analyzed `OQ-01` through `OQ-09` against existing repository evidence without fabricating answers, documenting proposed defaults, impacts, and blocking vs. non-blocking status in `REQUIREMENTS.md`.
+- Upgraded `REQUIREMENTS.md` with complete 15-section structure, `P0`/`P1`/`P2` priorities, explicit `CONFIRMED_BASELINE`/`CONFIRMED_PENDING_SPEC`/`PROPOSED` statuses, verification methods, constraints, dependencies, and open-questions table.
+- Expanded `USER_WORKFLOWS.md` to cover all 13 workflows (including conflicting information and extraction failure) with Actor, Preconditions, Input, Main Flow, Alternative Flow, Expected Output, and Error Handling.
+- Enhanced `INPUT_OUTPUT_SPECIFICATION.md` with file validation rules, configurable size/page limits, text/OCR extraction strategies, provisional conceptual pump & bidding condition data models, provenance/ambiguity/conflict rules, and strict non-invention notice.
+- Restructured `ACCEPTANCE_CRITERIA.md` with unique `AC-*` IDs separated into MVP (`P0`), Important Enhancements (`P1`/`P2`), and Criteria Awaiting Official Confirmation (`AC-201`–`AC-206`), marking all unimplemented runtime checks `NOT_IMPLEMENTED`.
+- Updated `DECISION_LOG.md` (`ADR-001`–`ADR-011` with `ACCEPTED`/`PROPOSED`/`PENDING` status, alternatives, consequences, dependencies) and `RISK_REGISTER.md` (15 technical and business risks `RSK-T01`–`RSK-T12`, `RSK-B01`–`RSK-B03` with Probability/Impact/Mitigation/Status).
+- Updated `DEVELOPMENT_ROADMAP.md` with a provisional **Phase 2 Readiness** section, updated `README.md` doc links, aligned `tests/phase-01/README.md`, and updated `TASK_TRACKER.md` (`TIS-002A` set to `AWAITING_USER_REVIEW`, `TIS-002B` set to `BLOCKED`).
+- Fixed broken local `file:///...` links inside `REQUIREMENTS.md` and `ACCEPTANCE_CRITERIA.md` to portable repo-relative links.
+
+### Files Created:
+- None (no artificial files added).
+
+### Files Modified:
+- `project-management/REQUIREMENTS.md`
+- `project-management/USER_WORKFLOWS.md`
+- `project-management/INPUT_OUTPUT_SPECIFICATION.md`
+- `project-management/ACCEPTANCE_CRITERIA.md`
+- `project-management/DECISION_LOG.md`
+- `project-management/RISK_REGISTER.md`
+- `project-management/TASK_TRACKER.md`
+- `project-management/DEVELOPMENT_ROADMAP.md`
+- `project-management/DEVELOPMENT_LOGBOOK.md`
+- `README.md`
+- `tests/phase-01/README.md`
+
+### Technical Decisions:
+- Consolidated and formalized `ADR-001` through `ADR-011`, clearly marking Tesseract OCR (`ADR-006`) and REST API (`ADR-009`) as `PROPOSED` and final JSON schema/API contracts (`ADR-011`) as `PENDING` official Challenge 2 confirmation.
+
+### Tests Executed:
+- Repository audit and Git inspection (`git status`, `git branch -a`, `git log -n 5 --oneline`).
+- Cross-document consistency, link integrity, ID uniqueness, and diff review across modified files.
+- No Java application code or executable tests exist or were run in Phase 1.
+
+### Test Status:
+NOT RUN (Phase 1 documentation deliverable; consistency & link audit passed)
+
+### Remaining Tasks:
+- User review and sign-off on Phase 1 baseline documentation (`TIS-002A`).
+- `TIS-002B`: Reconcile official Challenge 2 specification (`OQ-01`, `OQ-02`, and open confirmations) when provided.
+- Proceed to Phase 02 (`TIS-003`) upon user authorization (keeping API contract and JSON schema provisional if `OQ-01`/`OQ-02` remain pending).
+
+### Known Issues:
+- Official Analyzer Technologies Challenge 2 specification is absent from the workspace, leaving `TIS-002B` (`OQ-01`, `OQ-02`) `BLOCKED`.
+- `RISK_REGISTER.md` Risk IDs were standardized to `RSK-T01`–`RSK-T12` and `RSK-B01`–`RSK-B03`; references across Phase 1 docs align with this scheme.
+
+### Next Recommended Action:
+- User reviews Phase 1 deliverables, confirms or provides answers to `OQ-01`–`OQ-09`, and authorizes starting Phase 2 (System Architecture).
+
+### Git Status:
+- Uncommitted modifications in workspace; awaiting user review before staging/committing.
+
+
+---
+
+## Development Entry: 2026-12-06 09:38 IST
+
+### Phase:
+Phase 02: System Architecture & Technical Design
+
+### Tasks Completed:
+- Reviewed all Phase 1 requirements, workflows, provisional I/O specification, acceptance criteria, risks, and decisions before designing Phase 2.
+- Completed modular monolithic system architecture (`SYSTEM_ARCHITECTURE.md`) with Mermaid system diagram, security guardrails, and practical local JAR + optional Docker deployment architecture.
+- Completed backend, document-processing, extraction, and provisional data architecture (`COMPONENT_DESIGN.md`) detailing all 10 `com.tis.tenderintelligence.*` packages, strategy interfaces (`DocumentParser`, `OcrEngine`), hybrid PDF routing, independent pump & bid extractors, and decoupled `model` vs. `dto` structures.
+- Completed `DATA_FLOW.md` with Mermaid sequence diagram, transformation stages, provenance immutability, zero-fabrication rules, and conflict retention.
+- Updated `API_DESIGN.md` with provisional REST endpoints (`POST /api/v1/tenders/analyze` and `GET /api/v1/health`) explicitly keeping contracts and output JSON schemas unfrozen pending `OQ-01`, `OQ-02`, `OQ-04`, and `OQ-05`.
+- Created `docs/architecture/ERROR_HANDLING.md` defining centralized `@RestControllerAdvice` handling (`GlobalExceptionHandler`), `TisException` hierarchy, HTTP mappings, `finally` temp-file cleanup, and safe logging rules with Mermaid flow diagram.
+- Updated `TECHNOLOGY_STACK.md` and `TESTING_STRATEGY.md` (with Mermaid testing pyramid across Unit, Parser, Extractor, Controller, Integration, and End-to-End testing).
+- Updated `DECISION_LOG.md` (`ADR-012`–`ADR-015`), `RISK_REGISTER.md` (`RSK-T13`, `RSK-T14`), `TASK_TRACKER.md` (`TIS-003` → `AWAITING_USER_REVIEW`), `DEVELOPMENT_ROADMAP.md`, and `README.md`.
+
+### Files Created:
+- `docs/architecture/ERROR_HANDLING.md`
+
+### Files Modified:
+- `docs/architecture/SYSTEM_ARCHITECTURE.md`
+- `docs/architecture/COMPONENT_DESIGN.md`
+- `docs/architecture/DATA_FLOW.md`
+- `docs/architecture/API_DESIGN.md`
+- `docs/technical/TECHNOLOGY_STACK.md`
+- `docs/technical/TESTING_STRATEGY.md`
+- `project-management/DECISION_LOG.md`
+- `project-management/RISK_REGISTER.md`
+- `project-management/TASK_TRACKER.md`
+- `project-management/DEVELOPMENT_ROADMAP.md`
+- `project-management/DEVELOPMENT_LOGBOOK.md`
+- `README.md`
+
+### Technical Decisions:
+- **ADR-012 (`PROPOSED`):** Abstract Tesseract OCR behind `OcrEngine` interface (`ProcessBuilder` vs. Tess4J).
+- **ADR-013 (`ACCEPTED`):** Page-by-page hybrid PDF routing (`PdfTextParser` + `ScannedPdfOcrParser`).
+- **ADR-014 (`ACCEPTED`):** `DocumentParser` strategy pattern and decoupled `model` vs. `dto` mapping.
+- **ADR-015 (`ACCEPTED`):** Centralized `@RestControllerAdvice` (`TisException`) and UUID temp-file isolation.
+
+### Tests Executed:
+- Cross-document link, ID uniqueness, and architecture consistency verification via PowerShell.
+- Confirmed zero Java implementation code or `pom.xml` created.
+- No executable code/unit tests run (`NOT RUN` — Phase 03 not started).
+
+### Test Status:
+NOT RUN (Phase 2 architecture design deliverable; documentation & consistency verification passed)
+
+### Remaining Tasks:
+- User review and approval of Phase 2 provisional architecture (`TIS-003`).
+- `TIS-002B`: Reconcile official Analyzer Technologies Challenge 2 specification (`OQ-01`–`OQ-09`) before freezing `API_DESIGN.md` and output DTO schemas.
+- Obtain explicit authorization before starting Phase 03 (`TIS-004`).
+
+### Known Issues:
+- Official Challenge 2 specification remains absent from workspace; exact API contract (`OQ-04`, `OQ-05`) and output JSON schema (`OQ-02`) remain provisional.
+
+### Next Recommended Action:
+- User reviews Phase 2 architecture documents, resolves `OQ-01`–`OQ-09` (if specification is available), and authorizes Phase 03 initialization (`TIS-004`).
+
+### Git Status:
+- Uncommitted Phase 1 & Phase 2 documentation changes in workspace; awaiting user review and commit authorization.

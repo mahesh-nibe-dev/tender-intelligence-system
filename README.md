@@ -3,8 +3,8 @@
 A modular monolithic document intelligence backend for pump manufacturers, built to extract pump-specific technical requirements and bidding conditions from industrial tender documents into structured JSON.
 
 > [!NOTE]
-> **Current Status:** Phase 01 — Requirement Analysis (Project Governance & Documentation Initialized).  
-> The official **Analyzer Technologies Challenge 2** specification is the source of truth for exact schemas, formats, and evaluation criteria and is currently **awaiting review**. Business code (`pom.xml` and `src/`) will be initialized in **Phase 03** after Phase 01 and Phase 02 are completed and authorized.
+> **Current Status:** Phase 02 — System Architecture (`AWAITING_USER_REVIEW`; provisional architecture complete while official Challenge 2 API/JSON contract freeze remains pending).  
+> The official **Analyzer Technologies Challenge 2** specification is the source of truth for exact schemas, formats, and evaluation criteria and is currently **awaiting review**. Business code (`pom.xml` and `src/`) will be initialized in **Phase 03** after Phase 02 review and explicit authorization.
 
 ---
 
@@ -53,6 +53,9 @@ Tender Intelligence System/
 
 - [Project Charter](project-management/PROJECT_CHARTER.md)
 - [Requirements Specification](project-management/REQUIREMENTS.md)
+- [User Workflows](project-management/USER_WORKFLOWS.md)
+- [Input & Output Specification](project-management/INPUT_OUTPUT_SPECIFICATION.md)
+- [Acceptance Criteria](project-management/ACCEPTANCE_CRITERIA.md)
 - [Development Roadmap](project-management/DEVELOPMENT_ROADMAP.md)
 - [Task Tracker](project-management/TASK_TRACKER.md)
 - [Development Logbook](project-management/DEVELOPMENT_LOGBOOK.md)
@@ -60,4 +63,9 @@ Tender Intelligence System/
 - [Risk Register](project-management/RISK_REGISTER.md)
 - [Release Checklist](project-management/RELEASE_CHECKLIST.md)
 - [System Architecture](docs/architecture/SYSTEM_ARCHITECTURE.md)
+- [Component Design](docs/architecture/COMPONENT_DESIGN.md)
+- [Data Flow](docs/architecture/DATA_FLOW.md)
+- [API Design (Provisional)](docs/architecture/API_DESIGN.md)
+- [Error Handling Architecture](docs/architecture/ERROR_HANDLING.md)
+- [Technology Stack](docs/technical/TECHNOLOGY_STACK.md)
 - [Testing Strategy](docs/technical/TESTING_STRATEGY.md)

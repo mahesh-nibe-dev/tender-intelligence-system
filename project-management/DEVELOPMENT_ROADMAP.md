@@ -1,7 +1,7 @@
 # Development Roadmap: Tender Intelligence System (TIS)
 
 **Last Updated:** 2026-12-06  
-**Current Phase:** Phase 01 — Requirement Analysis (Initiated; Awaiting Official Specification)
+**Current Phase:** Phase 02 — System Architecture (`PROVISIONAL COMPLETE — AWAITING USER REVIEW` & Official Contract Freeze `TIS-002B`)
 
 ---
 
@@ -9,8 +9,8 @@
 
 | Phase | Name | Status | Gate / Exit Criteria |
 |---|---|---|---|
-| **01** | Requirement Analysis | `IN_PROGRESS` | Official Challenge 2 spec reviewed; `REQUIREMENTS.md` finalized; assumptions/questions resolved |
-| **02** | System Architecture | `NOT_STARTED` | Modular monolith architecture, components, data flow, and API contracts approved |
+| **01** | Requirement Analysis | `COMPLETE WITH DOCUMENTED ASSUMPTIONS` | Baseline FR/NFR, workflows, I/O, acceptance criteria complete (`TIS-002A`); official spec reconciliation (`TIS-002B`) pending review |
+| **02** | System Architecture | `AWAITING_USER_REVIEW` | Modular monolith, component/data/error/testing/deployment designs complete; API/JSON contracts kept provisional until `TIS-002B` |
 | **03** | Project Initialization | `NOT_STARTED` | Maven/Java 21/Spring Boot 3 initialized; package structure created; app startup verified |
 | **04** | Document Upload and Validation | `NOT_STARTED` | Upload endpoint, format/size validation, temp file safety, and negative tests passing |
 | **05** | Document Parsing | `NOT_STARTED` | PDFBox, POI, and Tesseract OCR parsers implemented with source references & tests passing |
@@ -93,3 +93,19 @@
 ### PHASE 12: Documentation and Final Release
 - Complete `README.md`, architecture docs, API docs, and setup instructions.
 - Execute `RELEASE_CHECKLIST.md` and prepare final GitHub submission.
+
+---
+
+## Phase 2 Readiness (Provisional Architecture Baseline)
+
+Phase 2 (**System Architecture**) can begin upon user sign-off of Phase 1, keeping the **API endpoint contract** and **output JSON schema** strictly provisional until `OQ-01`, `OQ-02`, `OQ-04`, and `OQ-05` are confirmed:
+
+1. **Proposed System Architecture:** Modular monolithic backend (`com.tis.tenderintelligence`) built with Java 21, Spring Boot 3, and Maven.
+2. **Main Application Components:** `controller`, `service`, `parser`, `extractor`, `model`, `dto`, `validation`, `exception`, `config`, `util`.
+3. **Component Responsibilities:** `controller` handles HTTP transport; `service` orchestrates workflow & temp-file lifecycle; `parser` isolates PDFBox/POI/Tesseract readers behind `DocumentParser`; `extractor` runs normalization, pump parameter extraction, and bid condition categorization; `validation` handles boundary and Jakarta DTO validation; `exception` provides centralized `@RestControllerAdvice` error mapping.
+4. **Document-Processing Pipeline:** Upload → Boundary & Magic-Byte Validation → UUID Temp Storage → Format/Density Routing (PDFBox / POI / OCR) → Text & Unit Normalization → Deterministic Temp Cleanup.
+5. **Extraction Pipeline:** Normalized Segmented Content (with Provenance) → Pump Boundary & Parameter Extraction + Bidding Condition Categorization → Conflict/Missing-Value Handling → DTO Assembly.
+6. **Data Flow:** Multipart stream → Validated temp file → `ParsedDocument` (page/sheet/row segments) → `NormalizedDocument` → `TenderExtractionResult` → Validated Response DTO → JSON.
+7. **Error-Handling Strategy:** Centralized `@RestControllerAdvice` returning consistent error JSON DTOs (`400`/`413`/`415`/`422`/`500`) with zero stack traces or tender text leaks.
+8. **Testing Approach:** Offline JUnit 5 + Mockito unit tests (mocked OCR/parsers) + Spring Boot `MockMvc` integration tests under `src/test/java/`, with phase evidence under `tests/phase-XX/`.
+9. **Decisions to Finalize Before Phase 3 Implementation:** Official output JSON schema (`OQ-02`), exact API endpoint & single/multi-file contract (`OQ-04`, `OQ-05`), mandatory input formats (`OQ-03`), configurable size/page/SLA bounds (`OQ-07`), unit conversion rule (`OQ-08`), and Tesseract environment verification (`ADR-006`, `OQ-09`).

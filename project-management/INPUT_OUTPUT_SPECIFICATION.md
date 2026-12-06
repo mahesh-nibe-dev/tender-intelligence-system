@@ -1,107 +1,119 @@
 # Input and Output Specification: Tender Intelligence System (TIS)
 
-**Document Status:** Phase 1 Baseline — Official Output JSON Schema & Additional Formats Require Confirmation  
+**Document Status:** Complete with Documented Assumptions — Official Output JSON Schema & Additional Formats Require Confirmation  
 **Last Updated:** 2026-12-06  
-**Source of Truth:** Official Analyzer Technologies Challenge 2 Specification *(Not yet present in repository)*
+**Source of Truth:** Official Analyzer Technologies Challenge 2 Specification *(Not present in repository)*
 
 > [!CAUTION]
-> **No Fabricated Schema:** Per project rules, the exact official JSON field names, nesting hierarchy, data types, and null/missing conventions are **NOT invented** here. This document defines the **conceptual data elements and document complexities** derived from the business domain, and explicitly marks schema-level items as **`[CONFIRMATION REQUIRED]`**.
+> **No Fabricated Schema:** Official Challenge 2 JSON field names, exact nesting hierarchy, and error payload keys are **NOT invented**. Sections 2.2–2.4 define a **provisional conceptual data model** strictly labeled pending confirmation (`OQ-02`). **Principle:** The application must never fabricate missing tender information.
 
 ---
 
 ## 1. Input Specification
 
-### 1.1 Supported Input Document Formats
+### 1.1 Supported Baseline vs. Proposed Additional Formats
 
-| Format | Extensions | Detection Signature | Processing Engine | Confirmation Status |
+| Format | Extensions | Detection / Magic Signature | Extraction Strategy | Status |
 |---|---|---|---|---|
-| **Text-based PDF** | `.pdf` | `%PDF-` header + selectable text | Apache PDFBox | Confirmed (Baseline) |
-| **Excel OpenXML** | `.xlsx` | ZIP/OOXML (`PK`) container | Apache POI (`XSSF`) | Confirmed (Baseline) |
-| **Excel Legacy Binary** | `.xls` | OLE2 (`D0 CF 11 E0`) header | Apache POI (`HSSF`) | Confirmed (Baseline) |
-| **Scanned / Image-based PDF** | `.pdf` | `%PDF-` header + low/no text layer | PDFBox Render + Tesseract OCR | Confirmed (Baseline) |
-| **Standalone Images** | `.png`, `.jpg`, `.jpeg`, `.tiff` | Image magic bytes | Tesseract OCR | `[CONFIRMATION REQUIRED]` |
-| **Word / Text / Archives** | `.docx`, `.csv`, `.txt`, `.zip` | Container/text check | TBD if mandated | `[CONFIRMATION REQUIRED]` |
+| **Text-based PDF** | `.pdf` | `%PDF-` header + selectable text density | Apache PDFBox text extraction | `CONFIRMED_BASELINE` |
+| **Excel OpenXML** | `.xlsx` | ZIP/OOXML (`PK`) container + workbook entries | Apache POI (`XSSFWorkbook`) | `CONFIRMED_BASELINE` |
+| **Excel Legacy Binary** | `.xls` | OLE2 (`D0 CF 11 E0 A1 B1 1A E1`) header | Apache POI (`HSSFWorkbook`) | `CONFIRMED_BASELINE` |
+| **Scanned / Image PDF** | `.pdf` | `%PDF-` header + low/zero selectable text | PDFBox page render + Tesseract OCR | `CONFIRMED_BASELINE` |
+| **Standalone Images** | `.png`, `.jpg`, `.jpeg`, `.tiff` | Image magic bytes | Direct Tesseract OCR | `PROPOSED / NEEDS CONFIRMATION (OQ-03)` |
+| **Word / CSV / Text / Zip** | `.docx`, `.csv`, `.txt`, `.zip` | Container/MIME inspection | POI `XWPF` / CSV parser if mandated | `PROPOSED / NEEDS CONFIRMATION (OQ-03)` |
 
-### 1.2 Document Complexity Characteristics
+### 1.2 File Validation Rules
+1. **Presence & Non-Empty:** File must be present in the multipart payload and have `size > 0` bytes (`FR-05`).
+2. **Configurable Size & Page Limits:** Maximum upload size (MB) and maximum PDF page/OCR page counts must be **externalized configuration properties** (e.g., `tis.upload.max-file-size`, `tis.ocr.max-pages`) rather than hardcoded, until official limits are confirmed (`OQ-07`).
+3. **Format & Signature Match:** File extension must be in the allowed set AND match actual file header/magic bytes (`FR-03`) to block spoofed files.
+4. **Filename Sanitization:** Strip directory paths (`../`, `\`, drive prefixes) from client filenames; never use client filenames on disk—store temporarily using UUID filenames in an isolated directory (`FR-02`, `FR-06`).
+5. **Passive Read-Only Parsing:** Macros, embedded scripts, and external hyperlinks inside Excel/PDF files must never be executed (`NFR-05`).
 
-Real-world pump tender packages exhibit high structural variability that Phase 2–8 design must accommodate:
+### 1.3 Document Complexity & Extraction Strategies
 
-1. **Multiple Pages (PDF & Scanned PDF):**
-   - Tenders frequently span 10–100+ pages, with technical pump datasheets separated from commercial/legal bidding clauses across distant sections.
-   - Mixed-mode PDFs may combine native vector text pages with scanned vendor datasheets or signed addenda.
-   - Headers, footers, page numbers, and watermarks repeat across pages and must not pollute extracted parameter values.
-2. **Multiple Sheets (Excel):**
-   - Workbooks often separate equipment schedules, technical questionnaires, spare parts, and commercial compliance checklists across multiple tabs.
-   - Spreadsheets may include hidden sheets, blank separator rows, multi-row headers, merged cells, and Excel formulas (e.g., unit conversions or totals) where evaluated display values are needed.
-3. **Tables and Structured Content:**
-   - Pump specifications appear in varied layouts: vertical datasheet key-value forms, horizontal multi-pump comparison matrices (one column per pump tag), and nested BOQ tables.
-   - Bidding conditions appear as numbered clauses, bulleted checklists, or compliance matrices (`Mandatory / Optional`, `Pass / Fail`).
-4. **Scanned Documents & OCR Challenges:**
-   - Low-DPI scans, skewed pages, stamps/signatures overlapping text, and table gridlines can cause character confusion (e.g., `0` vs `O`, `1` vs `l`, `m³` vs `m3`).
-   - OCR output requires careful normalization without distorting numerical digits.
-5. **Missing or Ambiguous Information:**
-   - Tender documents frequently leave optional or vendor-proposed fields blank (`TBD`, `By Vendor`, `N/A`, `-`), state ranges (`100–120 m³/h`), or use inconsistent engineering units (`GPM` vs `m³/h`, `ft` vs `m`, `HP` vs `kW`, `PSI` vs `bar`).
-   - Ambiguous or absent values must be preserved honestly as missing/ambiguous rather than guessed.
+#### A. Text Extraction Strategy (`PDF` & `Excel`)
+- **PDF (Apache PDFBox):** Inspect character count per page. Native text pages extract ordered text blocks tagged with `pageNumber` (`1..N`). Layout-preserving extraction (`FR-08`) groups tabular columns cleanly where feasible.
+- **Excel (Apache POI):** Iterate visible sheets (`sheetName`), rows (`rowIndex`), and cells (`cellRef`). Use `DataFormatter` / `FormulaEvaluator` safely to read cached/evaluated cell values without executing macros. Skip completely blank rows/sheets cleanly; optionally propagate merged headers (`FR-10`).
+
+#### B. OCR Processing Strategy (`Scanned PDFs`)
+- **Mixed PDF Support:** Evaluate text density page-by-page (`FR-04`). Only pages below a configurable text threshold trigger OCR so native pages retain 100% digital text fidelity.
+- **Rendering & Tesseract Execution:** Render scanned PDF pages via PDFBox at configurable DPI (e.g., externalized `tis.ocr.dpi`), execute Tesseract OCR (`eng` baseline per `ASM-01`), and tag output with `pageNumber`.
+- **Resource Control:** Clean up rendered page image buffers and temporary files deterministically in `finally` blocks (`FR-02`).
+
+#### C. Document Complexity Challenges
+- **Multi-Page & Multi-Sheet Tenders:** Pump specifications and commercial terms often span distant sections or separate workbook tabs. Provenance must travel with every extracted block.
+- **Tables & Structured Content:** Datasheets appear as vertical key-value forms, horizontal multi-pump matrices, or BOQ schedules; bidding clauses appear as numbered legal paragraphs or compliance matrices.
+- **Scanned Artifacts:** Skew, stamps, gridlines, and low DPI can cause character confusion (`O`/`0`, `l`/`1`, `m3`/`m³`). Normalization must clean spacing/symbols without altering numeric digits (`FR-14`, `FR-15`).
 
 ---
 
-## 2. Expected Output Specification (Conceptual — Schema Confirmation Pending)
+## 2. Output Specification (Provisional Conceptual Model — Official Schema Pending `OQ-02`)
 
 > [!IMPORTANT]
-> **Exact JSON Schema:** `[CONFIRMATION REQUIRED]` — To be locked directly against the official **Analyzer Technologies Challenge 2** specification once provided.
+> **Official Output Format:** JSON (`application/json`, UTF-8) serialized via Jackson (`FR-25`). Exact top-level keys, field names, nesting, and null/empty conventions require official Challenge 2 confirmation (`OQ-02`).
 
-### 2.1 Required Information Domain A: Document & Processing Metadata
-*(Exact field names & structure: `[CONFIRMATION REQUIRED]`)*
-- Sanitized source document filename / identifier
-- Detected document format / processing method (e.g., PDF text, Excel, OCR)
-- Processing timestamp / status *(if included in schema)*
-- Extraction warnings (e.g., partial OCR failure, missing sections — *proposed enhancement / subject to schema*)
+### 2.1 Value-Level Representation Principle (Conceptual)
+To enforce **"never fabricate missing tender information"** and preserve engineering auditability, extracted values should conceptually retain:
+- `originalValue`: Raw text/number exactly as found in the tender (e.g., `"150 GPM"`, `"100-120"`, `"SS316L"`).
+- `normalizedValue`: Cleaned/standardized value where applicable (preserving exact numeric precision).
+- `unit`: Standardized or original unit string (e.g., `"m3/h"`, `"bar"`, `"kW"`, `"°C"`).
+- `sourceDocument`: Sanitized logical filename of the uploaded tender.
+- `locationReference`: Traceable location (`pageNumber` for PDF/OCR; `sheetName`, `rowIndex`, `cellReference` for Excel).
+- `extractionStatus`: e.g., `EXTRACTED`, `MISSING`, `AMBIGUOUS`, `CONFLICTING`.
+- `confidence` / `ambiguityNote` *(optional / if supported by final implementation and schema)*.
 
-### 2.2 Required Information Domain B: Pump-Specific Technical Requirements
-Must support **one or multiple pumps** per tender document. For each identified pump item, capture available parameters and provenance:
+### 2.2 Provisional Conceptual Model: Document & Processing Metadata
+*(Subject to official Challenge 2 schema)*
+- `documentName` (sanitized filename)
+- `detectedFormat` (e.g., `PDF_TEXT`, `PDF_SCANNED`, `PDF_MIXED`, `XLSX`, `XLS`)
+- `processingStatus` (e.g., `SUCCESS`, `PARTIAL_SUCCESS`, `FAILED` — proposed `FR-28`)
+- `warnings` (list of non-fatal extraction/OCR/conflict notices — proposed `FR-24`)
 
-| Conceptual Parameter | Examples in Pump Tenders | Notes / Ambiguity Handling |
+### 2.3 Provisional Conceptual Model: Pump Requirement Data Model
+Supports `0..N` pump entries per tender (`FR-18`):
+
+| Conceptual Field | Description | Examples | Missing / Ambiguous Rule |
+|---|---|---|---|
+| `pumpIdentifier` | Tag, item number, or pump label | `P-101A/B`, `Item 1` | Generated sequential label only if unnamed, flagged as derived; never fabricate tag |
+| `pumpType` | Pump classification / standard | `Centrifugal`, `API 610`, `Submersible` | `null` / `MISSING` if unstated |
+| `flowRate` | Rated/design/range flow capacity | `150 m³/h`, `500 GPM` | Preserve raw + unit; flag if conflicting |
+| `head` | Total dynamic head (TDH) | `45 m`, `120 ft` | `null` / `MISSING` if unstated |
+| `pressure` | Design, suction, discharge, or test pressure | `16 bar`, `150 PSI` | Retain pressure type context if present |
+| `motorPower` | Rated/absorbed motor power & electrical specs | `37 kW`, `50 HP`, `400V/50Hz` | `null` / `MISSING` if unstated |
+| `materialSpecifications` | Casing, impeller, shaft, seal materials | `CF8M / SS316`, `Bronze`, `SiC/SiC` | Capture component-material pairs where stated |
+| `operatingConditions` | Fluid, temperature, viscosity, SG, solids, NPSHa | `Water`, `85 °C`, `SG 1.05` | Preserve ranges (`15–85 °C`) without collapsing |
+| `additionalParameters` | Speed (`RPM`), flange rating, efficiency, testing, etc. | `2900 RPM`, `PN16`, `API 610 witness test` | Extensible key-value map/list |
+| `sourceReference` | Document name + page or sheet/row/cell | `tender.pdf (Page 4)` / `Schedule (Row 12)` | Mandatory provenance for extracted item |
+
+### 2.4 Provisional Conceptual Model: Bidding Condition Data Model
+Supports `0..N` bidding condition items grouped or tagged by category (`FR-20`, `FR-21`):
+
+| Conceptual Category | Description | Examples |
 |---|---|---|
-| **Pump Identifier / Tag** | `P-101A/B`, `Item 1`, `Cooling Water Pump` | Distinguishes multiple pumps in one document |
-| **Pump Type** | Centrifugal, Submersible, Multistage, Positive Displacement, Slurry, API 610 | Capture standard/classification if stated |
-| **Flow Rate (Capacity)** | `150 m³/h`, `500 GPM`, `40–60 L/s` | Preserve raw value + unit (and normalized form if required) |
-| **Head (TDH)** | `45 m`, `120 ft` | Distinguish rated/shutoff head if stated |
-| **Pressure** | Design pressure `16 bar`, Suction/Discharge pressure `10 bar`, `150 PSI` | Keep pressure context (suction/discharge/design/test) |
-| **Motor Power / Drive** | `37 kW`, `50 HP`, `400V / 50Hz / 3-Phase`, `IE3` | Distinguish absorbed vs. rated motor power if present |
-| **Material Specifications** | Casing `SS316` / `CF8M`, Impeller `Bronze`, Shaft `SS410`, Mechanical Seal `SiC/SiC` | Capture component-to-material mapping where stated |
-| **Operating Conditions** | Fluid/medium, temperature (`85 °C`), viscosity, specific gravity, solids %, pH, NPSHa, ambient/site conditions | Preserve ranges and fluid properties |
-| **Other Technical Parameters** | Speed (`RPM`), flange rating (`ANSI 150#` / `PN16`), efficiency, noise limits, accessories, testing/inspection standards | Extensible capture for tender-specific engineering parameters |
-| **Source Reference** | File name, page number(s), or sheet/row/cell reference | Required for Sales Engineer verification |
-
-### 2.3 Required Information Domain C: Bidding Conditions
-Must capture commercial, legal, and qualification conditions present in the tender alongside source provenance:
-
-| Conceptual Category | Examples in Tender Documents |
-|---|---|
-| **Eligibility Requirements** | OEM-only participation, local registration, joint-venture rules, non-blacklisting declarations |
-| **Financial Criteria** | Minimum annual turnover, net worth, bid security / EMD amount, performance bank guarantee (`%`) |
-| **Previous Experience** | Minimum years in operation, number of similar pumps supplied/commissioned in past N years, reference certificates |
-| **Certifications & Standards** | `ISO 9001`, `ISO 14001`, `API 610`, `ATEX`, `CE`, `UL/FM`, factory test certifications |
-| **Submission Deadlines & Schedule** | Clarifications cutoff, bid submission date/time/timezone, bid validity period, delivery schedule |
-| **Technical Qualifications** | Compliance with datasheet tolerances, witness testing requirements, warranty period, spare parts commitment |
-| **Mandatory Documentation** | Signed technical compliance sheet, GA drawings, performance curves, tax/registration certificates, OEM authorization |
-| **Other Bidding Conditions** | Payment terms, Incoterms, liquidated damages, penalty clauses |
-| **Source Reference** | File name, page number(s), or sheet/row/cell reference per condition |
+| `eligibilityRequirements` | Bidder qualification & legal standing rules | OEM-only, local registration, JV eligibility |
+| `financialCriteria` | Turnover, net worth, EMD/bid bond, PBG | Min annual turnover, 2% EMD, 10% PBG |
+| `previousExperience` | Past supply/commissioning track record | 5 similar pumps supplied in last 3 years |
+| `certifications` | Mandatory quality/product/safety standards | `ISO 9001`, `ATEX`, `API 610`, `CE` |
+| `submissionDeadlines` | Clarifications, bid due date/time/timezone, validity | `2026-12-20 14:00 UTC`, 90-day bid validity |
+| `technicalQualifications` | Compliance tolerances, testing, warranty, spares | 24-month warranty, witness performance test |
+| `mandatoryDocumentation` | Required bid attachments & declarations | Signed datasheet, GA drawing, tax cert, OEM auth |
+| `otherConditions` | Payment terms, Incoterms, LD/penalty clauses | `CIF`, Net 30, 0.5%/week LD |
+| `sourceReference` | Document name + page or sheet/row/cell | `tender.pdf (Page 22)` |
 
 ---
 
-## 3. Rules for Missing, Ambiguous, and Conflicting Data
+## 3. Rules for Missing, Ambiguous, and Conflicting Values
 
-1. **No Fabrication:** If a parameter or bidding condition is absent from the document, it must remain explicitly unset/`null`/empty per the confirmed schema—never defaulted to `0`, `"None"`, or guessed values.
-2. **Preserve Raw Value + Provenance:** When units vary (`GPM` vs `m³/h`) or ranges appear (`100–120`), never discard the original text/numeric precision.
-3. **Conflicts Across Sections:** If two pages state conflicting values (e.g., addendum vs. base tender), capture/surface the ambiguity or preserve both with source references *(exact conflict resolution rule: `[CONFIRMATION REQUIRED]`)*.
+1. **Missing Values:** Absent fields must be represented explicitly as `null` / empty / `MISSING` per confirmed schema—never guessed or defaulted to `0` (`ADR-007`).
+2. **Ambiguous Values:** Values marked `"TBD"`, `"By Vendor"`, `"As per site"`, or illegible OCR tokens are recorded with `AMBIGUOUS` status/note and raw text rather than coerced into numbers.
+3. **Conflicting Values:** Contradictory values across pages/sheets (e.g., addendum vs. base spec) retain **all conflicting candidates with their respective source references** and surface a conflict indicator (`WF-07`).
 
 ---
 
-## 4. Items Requiring Official Challenge 2 Confirmation
+## 4. Schema Items Requiring Official Confirmation (`OQ-02`, `OQ-03`, `OQ-08`)
 
-1. Exact top-level and nested **JSON schema** (field names, camelCase vs. snake_case, types, required vs. nullable fields).
-2. Exact representation of **units** (combined string `"150 m3/h"` vs. structured `{ "value": 150, "unit": "m3/h" }`).
-3. Whether **single-file** or **multi-file bundle** upload is required per API call.
-4. Whether **standalone image files** or **`.docx`/`.csv`** are required input formats.
-5. Exact **HTTP endpoint contract** and **error response JSON schema**.
+1. Exact JSON root object, field names (`camelCase` vs. `snake_case`), and nesting structure.
+2. Exact representation of value + unit (`String` vs. structured value-unit-provenance object).
+3. Exact enum/marker for missing values (`null` vs. omitted vs. `"MISSING"`).
+4. Whether unit conversion (e.g., `GPM` → `m³/h`) is required alongside raw values.
+5. Whether standalone images, `.docx`, or `.csv` are required input formats.

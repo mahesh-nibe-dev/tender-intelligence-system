@@ -478,3 +478,65 @@ PASS (`52/52` automated tests + live HTTP verification passed; live host Tessera
 
 ### Git Status:
 - Uncommitted Phase 4 & Phase 5 source, test, and documentation changes in working tree; awaiting user commit authorization.
+
+
+---
+
+## Development Entry: 2026-12-06 12:16 IST
+
+### Phase:
+Phase 06: Text Normalization
+
+### Tasks Completed:
+- Inspected Phase 5 parsing models (`ParsedDocument`, `ParsedTextBlock`, `ParsedPage`, `ParsedSheet`, `SourceLocation`) and confirmed clean `main` branch (`be8ae22`).
+- Created immutable normalized domain models `NormalizedTextBlock` (`originalText`, `normalizedText`, `source`, `ocrApplied`) and `NormalizedDocument`.
+- Implemented `WhitespaceNormalizer` (Unicode NFC normalization, invisible char stripping, NBSP/Unicode space cleanup, CRLF/LF normalization, safe punctuation spacing, paragraph-boundary preservation).
+- Implemented `UnitNormalizer` (conservative standardization for `kW`, `HP`, `GPM`, `m³/h`, `bar`, `PSI`, `rpm`, `°C` with zero physical conversion or numeric alteration).
+- Implemented `TextNormalizationService` converting `ParsedDocument` → `NormalizedDocument` deterministically and idempotently while preserving `SourceLocation`, `ocrApplied` origin, warnings, and block boundaries.
+- Created 13 JUnit 5 tests across `WhitespaceNormalizerTest` (5), `UnitNormalizerTest` (4), and `TextNormalizationServiceTest` (4), plus verified `TextNormalizationService` Spring context wiring in `TenderIntelligenceApplicationTests`.
+- Updated `TASK_TRACKER.md` (`TIS-009` → `VERIFIED`), `DEVELOPMENT_ROADMAP.md`, `ACCEPTANCE_CRITERIA.md` (`AC-011` → `PASSED`), and created `tests/phase-06/PHASE_06_NORMALIZATION_TESTS.md`.
+
+### Files Created:
+- `src/main/java/com/tis/tenderintelligence/model/NormalizedTextBlock.java`
+- `src/main/java/com/tis/tenderintelligence/model/NormalizedDocument.java`
+- `src/main/java/com/tis/tenderintelligence/normalizer/WhitespaceNormalizer.java`
+- `src/main/java/com/tis/tenderintelligence/normalizer/UnitNormalizer.java`
+- `src/main/java/com/tis/tenderintelligence/service/TextNormalizationService.java`
+- `src/test/java/com/tis/tenderintelligence/normalizer/WhitespaceNormalizerTest.java`
+- `src/test/java/com/tis/tenderintelligence/normalizer/UnitNormalizerTest.java`
+- `src/test/java/com/tis/tenderintelligence/service/TextNormalizationServiceTest.java`
+- `tests/phase-06/PHASE_06_NORMALIZATION_TESTS.md`
+
+### Files Modified:
+- `src/test/java/com/tis/tenderintelligence/TenderIntelligenceApplicationTests.java`
+- `project-management/TASK_TRACKER.md`
+- `project-management/DEVELOPMENT_ROADMAP.md`
+- `project-management/ACCEPTANCE_CRITERIA.md`
+- `project-management/DEVELOPMENT_LOGBOOK.md`
+
+### Technical Decisions:
+- Used Unicode `Normalizer.Form.NFC` rather than `NFKC` so engineering symbols (`m³`, `µm`, `°C`, `±`, `≤`, `≥`, `×`, `Ω`, `₹`) remain intact.
+- Placed `WhitespaceNormalizer` and `UnitNormalizer` in `normalizer/` and `TextNormalizationService` in `service/`, keeping Phase 4 (`/upload`) and Phase 5 (`/parse`) APIs unchanged until Phase 7–10 integration.
+- Kept unit normalization strictly label-level with numeric/unit context guards (`16 BAR` → `16 bar` while preserving prose `BAR CHART`).
+
+### Tests Executed:
+- `mvn clean test` (with `BypassSandbox: true`) → `Tests run: 65, Failures: 0, Errors: 0, Skipped: 0`, 0 compiler warnings (`-Xlint:all`).
+- `mvn clean package` (with `BypassSandbox: true`) → `Tests run: 65, Failures: 0, Errors: 0, Skipped: 0`, built `target/tender-intelligence-system-0.1.0-SNAPSHOT.jar`.
+- Live runtime probe of `target/tender-intelligence-system-0.1.0-SNAPSHOT.jar` on port `8085`: `GET /api/v1/health` → `200 OK` (`{"status":"UP","application":"tender-intelligence-system",...}`).
+
+### Test Status:
+PASS (`65/65` automated tests + live application startup & health verification passed)
+
+### Remaining Tasks:
+- Phase 07 (`TIS-010`: Pump Requirement Extraction) and Phase 08 (`TIS-011`: Bidding Condition Extraction).
+- Resolve `TIS-008` live Tesseract verification when Tesseract OCR is installed, and `TIS-002B` when official Challenge 2 spec is provided.
+
+### Known Issues:
+- Standalone `m3` (without `/h` or `/hr`) and uppercase `BAR` without numeric/unit context are intentionally not normalized to avoid false positives.
+- Live host Tesseract OCR (`TIS-008`) remains unverified on this machine.
+
+### Next Recommended Action:
+- User reviews Phase 6 deliverables, commits changes, and authorizes Phase 07 (`TIS-010` — Pump Requirement Extraction).
+
+### Git Status:
+- Uncommitted Phase 6 source, test, and documentation changes in working tree; awaiting user commit authorization.

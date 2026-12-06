@@ -1,7 +1,7 @@
 # Development Roadmap: Tender Intelligence System (TIS)
 
 **Last Updated:** 2026-12-06  
-**Current Phase:** Phase 05 — Document Parsing (`IN_PROGRESS` — PDFBox & POI parsers verified; OCR abstraction/unavailable behavior verified; live host Tesseract OCR unverified pending Tesseract install)
+**Current Phase:** Phase 06 — Text Normalization (`VERIFIED` — Ready for Phase 07 Pump Requirement Extraction upon authorization; Phase 05 `TIS-008` live host Tesseract execution remains pending host binary install)
 
 ---
 
@@ -14,7 +14,7 @@
 | **03** | Project Initialization | `VERIFIED` | `pom.xml` (`3.5.9`), Java 21 target, `application.yml`, `/api/v1/health`, `GlobalExceptionHandler`, and 7/7 tests verified |
 | **04** | Document Upload and Validation | `VERIFIED` | `POST /api/v1/documents/upload`, extension + magic-byte + OOXML container + MIME + traversal + `10MB` provisional size checks, and 32/32 tests verified |
 | **05** | Document Parsing | `IN_PROGRESS` | `PdfDocumentParser` (`TIS-006`) & `ExcelDocumentParser` (`TIS-007`) `VERIFIED`; `TesseractCliOcrService` (`TIS-008`) verified with mocked/unavailable OCR (live Tesseract host execution pending install) |
-| **06** | Text Normalization | `NOT_STARTED` | Text, whitespace, and unit normalization preserving numerical integrity & tests passing |
+| **06** | Text Normalization | `VERIFIED` | `WhitespaceNormalizer` (NFC + safe whitespace), `UnitNormalizer` (non-converting unit standardization), `TextNormalizationService`, `NormalizedDocument`, and 65/65 tests verified |
 | **07** | Pump Requirement Extraction | `NOT_STARTED` | Multi-pump parameter extraction with missing-value handling & source refs verified |
 | **08** | Bidding Condition Extraction | `NOT_STARTED` | Condition categorization, eligibility, mandatory docs & source refs verified |
 | **09** | Structured JSON Generation | `NOT_STARTED` | Challenge-compliant JSON models, Jackson serialization, Jakarta Validation verified |

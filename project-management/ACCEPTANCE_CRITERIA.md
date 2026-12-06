@@ -5,7 +5,7 @@
 **Linked Specification:** [REQUIREMENTS.md](REQUIREMENTS.md)
 
 > [!NOTE]
-> No application code exists yet (Phase 03 has not started). Therefore, all runtime/automated checks below currently have status `NOT_IMPLEMENTED`. Nothing is marked `PASSED` or `VERIFIED`.
+> Current baseline reflects Phase 12 final release verification (`provisional-1.0` contract). `AC-201`–`AC-206` remain `AWAITING_SPEC_CONFIRMATION` pending the official Challenge 2 specification (`TIS-002B`), and live host Tesseract execution (`AC-010` / `TIS-008`) remains `NOT_RUN`.
 
 ---
 
@@ -27,10 +27,10 @@
 | **AC-012** | `FR-18` | A tender containing 2+ distinct pumps produces separate structured pump entries without cross-contaminating parameters between pumps. | Multi-pump extractor unit test (`PumpRequirementExtractionServiceTest`) | `P0` | `PASSED` (Phase 7) |
 | **AC-013** | `FR-19`, `NFR-08` | Absent or unstated pump parameters remain explicitly missing (`missingCoreFields`) and are never defaulted to `0` or fabricated values. | Sparse-tender extractor unit test (`PumpRequirementExtractionServiceTest`) | `P0` | `PASSED` (Phase 7) |
 | **AC-014** | `FR-21`, `NFR-08` | Every extracted pump requirement and bidding condition carries traceable source provenance (document name, page number, or sheet/row/cell). | `PumpRequirementExtractionServiceTest` (Phase 7) & `BiddingConditionExtractionServiceTest` (Phase 8) | `P0` | `PASSED` (Phase 7 & Phase 8) |
-| **AC-015** | `FR-23` | Output DTOs pass Jakarta Validation checks prior to serialization; invalid internal output states are caught and mapped to controlled `500` error JSON. | Validator & output serialization tests (`TenderExtractionResponseValidationTest`); controller HTTP 500 integration pending Phase 10 | `P0` | `PARTIAL` (Phase 9 Validator PASSED; Phase 10 Endpoint Pending) |
-| **AC-016** | `FR-26` | A valid, readable document containing zero pump specifications or bidding conditions returns `200 OK` with empty structured collections rather than an error. | Integration test with irrelevant valid PDF | `P0` | `NOT_IMPLEMENTED` |
+| **AC-015** | `FR-23` | Output DTOs pass Jakarta Validation checks prior to serialization; invalid internal output states are caught and mapped to controlled `500` error JSON. | Validator & output serialization tests (`TenderExtractionResponseValidationTest`) & controller error mapping (`TenderAnalysisControllerTest`) | `P0` | `PASSED` (Phase 9 & Phase 10) |
+| **AC-016** | `FR-26` | A valid, readable document containing zero pump specifications or bidding conditions returns `200 OK` with empty structured collections rather than an error. | End-to-end MockMvc test with irrelevant valid PDF (`TenderAnalysisIntegrationTest`) | `P0` | `PASSED` (Phase 10) |
 | **AC-017** | `FR-27`, `NFR-05`, `NFR-07` | All `4xx`/`5xx` responses emit consistent structured error JSON containing HTTP status, error code, safe message, and timestamp, with zero stack traces or raw tender text dumps. | `@RestControllerAdvice` & MockMvc tests (`GlobalExceptionHandlerTest`, `DocumentUploadControllerTest`) | `P0` | `PASSED` (Phase 3–4) |
-| **AC-018** | `NFR-03`, `NFR-09` | Modular package boundaries (`com.tis.tenderintelligence.*`) have no circular dependencies, externalize environment config, and `mvn verify` passes offline. | Maven build & architecture inspection (Phase 03+) | `P0` | `NOT_IMPLEMENTED` |
+| **AC-018** | `NFR-03`, `NFR-09` | Modular package boundaries (`com.tis.tenderintelligence.*`) have no circular dependencies, externalize environment config, and `mvn verify` passes offline. | `ArchitectureBoundariesTest`, `OcrEngine` boundary refactor & offline Maven package build (Phase 12) | `P0` | `PASSED` (Phase 12 — acyclic sub-package graph verified; `parser` has zero dependency on `service`) |
 
 ---
 
@@ -42,8 +42,8 @@
 | **AC-102** | `FR-10` | Merged header/category cells in Excel pump schedules propagate context across spanned rows. | POI merged-cell unit test | `P1` | `NOT_IMPLEMENTED` |
 | **AC-103** | `FR-16` | Logical section segmentation separates candidate technical specs from commercial/bidding clauses without dropping unclassified text. | Sectionizer unit test | `P1` | `NOT_IMPLEMENTED` |
 | **AC-104** | `FR-24` | Partial extraction issues (e.g., unreadable scan page, conflicting parameter values, ambiguous unit/association) emit non-fatal warnings while preserving valid extracted items. | Partial/conflicting fixture unit tests (`PdfDocumentParserTest`, `PumpRequirementExtractionServiceTest`, `BiddingConditionExtractionServiceTest`) | `P1` | `PASSED` (Phase 5, 7 & 8) |
-| **AC-105** | `FR-28` | Service health endpoint returns `200 OK`; response metadata reports processing outcome (`SUCCESS` / `PARTIAL_SUCCESS` / `FAILED`) if schema permits. | MockMvc health & integration test | `P1` | `NOT_IMPLEMENTED` |
-| **AC-106** | `NFR-04` | Concurrent document uploads execute independently without cross-request data leakage or temp-file collisions. | Concurrent integration test (Phase 11) | `P1` | `NOT_IMPLEMENTED` |
+| **AC-105** | `FR-28` | Service health endpoint returns `200 OK`; response metadata reports processing outcome (`SUCCESS` / `PARTIAL_SUCCESS` / `FAILED`) if schema permits. | MockMvc health (`HealthControllerTest`) & E2E response metadata (`TenderAnalysisIntegrationTest`) | `P1` | `PASSED` (Phase 3 & Phase 10) |
+| **AC-106** | `NFR-04` | Concurrent document uploads execute independently without cross-request data leakage or temp-file collisions. | Concurrent integration test (`EndToEndAndConcurrencyQaTest`, Phase 11) | `P1` | `PASSED` (Phase 11 — 8 concurrent threads) |
 | **AC-107** | `FR-13` | Optional grayscale/contrast preprocessing preserves or improves OCR digit accuracy on low-contrast scanned fixtures. | Controlled OCR fixture comparison | `P2` | `NOT_IMPLEMENTED` |
 | **AC-108** | `FR-22` | Critical submission deadlines and mandatory certifications are flagged in metadata without altering extracted clause wording. | Bid extractor unit test | `P2` | `NOT_IMPLEMENTED` |
 

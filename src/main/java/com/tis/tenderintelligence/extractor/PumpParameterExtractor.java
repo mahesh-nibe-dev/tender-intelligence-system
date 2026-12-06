@@ -100,7 +100,13 @@ public class PumpParameterExtractor {
             "(?i)\\b(API\\s+610|ISO\\s+5199|ANSI\\s+B73\\.1|IP\\d{2}|\\d{2,4}V/\\d{2,3}Hz)\\b");
 
     private static final Pattern BIDDING_EXCLUSION = Pattern.compile(
-            "(?i)\\b(bid\\s*bond|emd|turnover|submission\\s*deadline|bid\\s*validity|iso\\s*9001|iso\\s*14001|eligibility|liquidated\\s*damages|penalty|mandatory\\s*document)\\b");
+            "(?i)\\b(bid\\s*bond|emd|turnover|net\\s*worth|submission\\s*deadline|bid\\s*validity|tender\\s*validity"
+                    + "|pre[-\\s]?bid|bid\\s*opening|iso\\s*9001|iso\\s*14001|eligibility|liquidated\\s*damages"
+                    + "|penalty|mandatory\\s*document|performance\\s*(?:bank\\s*)?guarantee|performance\\s*security|\\bpbg\\b"
+                    + "|warranty|defect\\s*liability|retention\\s*money|delivery\\s*(?:period|schedule|time)"
+                    + "|payment\\s*terms|advance\\s*payment|previous\\s*supply|supply\\s*experience|similar\\s*work"
+                    + "|customer\\s*reference|gst\\s*registration|pan\\s*registration|oem\\s*authori[sz]ation"
+                    + "|third[-\\s]?party\\s*inspection)\\b");
 
     public List<ExtractedParameter> extractFromClause(String clause, SourceLocation source) {
         if (clause == null || clause.isBlank()) {
@@ -346,6 +352,8 @@ public class PumpParameterExtractor {
                 || lower.contains("coupling") || lower.contains("nozzle")
                 || lower.contains("lubrication") || lower.contains("cooling")
                 || lower.contains("paint") || lower.contains("motor")
-                || lower.contains("voltage") || lower.contains("supply");
+                || lower.contains("voltage") || lower.equals("supply")
+                || lower.contains("power supply") || lower.contains("electrical supply")
+                || lower.contains("water supply") || lower.contains("fluid supply");
     }
 }

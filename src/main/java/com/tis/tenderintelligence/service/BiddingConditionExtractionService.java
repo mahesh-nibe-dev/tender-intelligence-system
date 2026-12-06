@@ -113,18 +113,15 @@ public class BiddingConditionExtractionService {
 
     private String bucketKeyFor(BiddingCondition condition) {
         BiddingConditionType type = condition.conditionType();
+        String scopeToken = effectiveScopeToken(condition);
         if (type.singleValued()) {
-            String scopeToken = condition.context() == null ? null : extractScopeToken(condition.context());
-            if (scopeToken == null) {
-                scopeToken = extractScopeToken(condition.originalText());
-            }
             return scopeToken == null ? type.name() : type.name() + ":" + scopeToken;
         }
         String normalizedValue = normalizeComparisonValue(condition);
         String scope = type == BiddingConditionType.OTHER_CONDITION || type == BiddingConditionType.DOCUMENT_SUBMISSION
                 ? ":" + condition.originalText().toLowerCase(Locale.ROOT).trim()
                 : (normalizedValue != null ? ":" + normalizedValue : ":" + condition.originalText().toLowerCase(Locale.ROOT));
-        return type.name() + scope;
+        return scopeToken == null ? type.name() + scope : type.name() + scope + ":" + scopeToken;
     }
 
     private void addCandidate(
@@ -150,16 +147,18 @@ public class BiddingConditionExtractionService {
         if (firstKey == null || secondKey == null) {
             return false;
         }
-        return firstKey.equals(secondKey) && !hasDistinctScopeQualifier(first.context(), second.context());
+        return firstKey.equals(secondKey) && !hasDistinctScopeQualifier(first, second);
     }
 
-    private boolean hasDistinctScopeQualifier(String firstContext, String secondContext) {
-        if (firstContext == null || secondContext == null) {
-            return false;
-        }
-        String firstScope = extractScopeToken(firstContext);
-        String secondScope = extractScopeToken(secondContext);
+    private boolean hasDistinctScopeQualifier(BiddingCondition first, BiddingCondition second) {
+        String firstScope = effectiveScopeToken(first);
+        String secondScope = effectiveScopeToken(second);
         return firstScope != null && secondScope != null && !firstScope.equals(secondScope);
+    }
+
+    private String effectiveScopeToken(BiddingCondition condition) {
+        String scopeToken = condition.context() == null ? null : extractScopeToken(condition.context());
+        return scopeToken != null ? scopeToken : extractScopeToken(condition.originalText());
     }
 
     private String extractScopeToken(String text) {

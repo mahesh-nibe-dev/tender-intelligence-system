@@ -1,10 +1,6 @@
 package com.tis.tenderintelligence.service;
 
-import java.awt.image.BufferedImage;
+import com.tis.tenderintelligence.parser.OcrEngine;
 
-public interface OcrService {
-
-    boolean isAvailable();
-
-    String recognizeText(BufferedImage image);
+public interface OcrService extends OcrEngine {
 }

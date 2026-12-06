@@ -38,6 +38,21 @@ public class DocumentParsingService {
     }
 
     public DocumentParsingResponse parseDocument(MultipartFile file) {
+        ParsedDocument parsed = parseToParsedDocument(file);
+        return new DocumentParsingResponse(
+                parsed.documentName(),
+                parsed.documentFormat(),
+                parsed.parsingStatus(),
+                parsed.content(),
+                parsed.warnings()
+        );
+    }
+
+    /**
+     * Validates and parses an uploaded tender document using isolated temporary storage,
+     * preserving full page/sheet provenance for downstream normalization and extraction.
+     */
+    public ParsedDocument parseToParsedDocument(MultipartFile file) {
         DocumentMetadata metadata = fileValidationService.validate(file);
         DocumentParser parser = documentParserFactory.getParser(metadata.format());
 
@@ -52,13 +67,7 @@ public class DocumentParsingService {
                     parsed.content().size(),
                     parsed.warnings().size());
 
-            return new DocumentParsingResponse(
-                    parsed.documentName(),
-                    parsed.documentFormat(),
-                    parsed.parsingStatus(),
-                    parsed.content(),
-                    parsed.warnings()
-            );
+            return parsed;
         } finally {
             deleteTempFileQuietly(tempFile);
         }

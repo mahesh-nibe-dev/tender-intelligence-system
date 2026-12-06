@@ -12,7 +12,6 @@ import com.tis.tenderintelligence.model.ParsedPage;
 import com.tis.tenderintelligence.model.ParsedTextBlock;
 import com.tis.tenderintelligence.model.ParsingStatus;
 import com.tis.tenderintelligence.model.SourceLocation;
-import com.tis.tenderintelligence.service.OcrService;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -36,15 +35,15 @@ public class PdfDocumentParser implements DocumentParser {
 
     private final ParsingProperties parsingProperties;
     private final OcrProperties ocrProperties;
-    private final OcrService ocrService;
+    private final OcrEngine ocrEngine;
 
     public PdfDocumentParser(
             ParsingProperties parsingProperties,
             OcrProperties ocrProperties,
-            OcrService ocrService) {
+            OcrEngine ocrEngine) {
         this.parsingProperties = parsingProperties;
         this.ocrProperties = ocrProperties;
-        this.ocrService = ocrService;
+        this.ocrEngine = ocrEngine;
     }
 
     @Override
@@ -102,7 +101,7 @@ public class PdfDocumentParser implements DocumentParser {
                 continue;
             }
 
-            if (!ocrService.isAvailable()) {
+            if (!ocrEngine.isAvailable()) {
                 ocrUnavailableForAnyPage = true;
                 warnings.add("Page " + pageNum + " contains no meaningful extractable text and OCR is unavailable");
                 pages.add(new ParsedPage(pageNum, false, List.of()));
@@ -144,7 +143,7 @@ public class PdfDocumentParser implements DocumentParser {
         BufferedImage image = null;
         try {
             image = renderer.renderImageWithDPI(pageNum - 1, effectiveDpi, ImageType.RGB);
-            String recognized = ocrService.recognizeText(image);
+            String recognized = ocrEngine.recognizeText(image);
             return recognized == null ? "" : recognized.trim();
         } finally {
             if (image != null) {

@@ -725,4 +725,112 @@ PASS (`97/97` tests passing; `mvn clean package` succeeded)
 - User reviews Phase 8 and Phase 9 deliverables, commits changes, and authorizes Phase 10 (`TIS-013` — End-to-End System Integration).
 
 ### Git Status:
-- Uncommitted Phase 8 and Phase 9 changes in working tree; awaiting user commit authorization.
+- Phase 8 and Phase 9 deliverables committed on `main` (`28d7e4b`).
+
+
+---
+
+## Development Entry: 2026-12-06 15:38 IST
+
+### Phase:
+Phase 10: System Integration
+
+### Tasks Completed:
+- Verified clean `main` repository state (`28d7e4b`), inspected all Phase 4–9 services/controllers/DTOs/exceptions, and verified 97/97 baseline regression tests.
+- Added `DocumentParsingService.parseToParsedDocument(MultipartFile)` reusing Phase 4 validation, parser factory selection, isolated UUID temp-file staging, and `finally` cleanup without altering `POST /api/v1/documents/parse`.
+- Implemented `TenderAnalysisService` orchestrating the complete pipeline: `DocumentParsingService.parseToParsedDocument` → `TextNormalizationService.normalize` → `PumpRequirementExtractionService.extract` & `BiddingConditionExtractionService.extract` → `StructuredJsonGenerationService.buildResponse`.
+- Implemented `TenderAnalysisController` exposing `POST /api/v1/tenders/analyze` (`multipart/form-data`, parameter `file`) returning provisional `TenderExtractionResponse`.
+- Added `TenderAnalysisServiceTest` (3 tests), `TenderAnalysisControllerTest` (2 tests), `TenderAnalysisIntegrationTest` (4 end-to-end tests across PDF, XLSX, XLS, mixed PDF `PARTIAL_SUCCESS`, empty valid PDF, invalid/corrupt files, and clean temp dir verification), and updated `TenderIntelligenceApplicationTests`.
+- Updated `TASK_TRACKER.md` (`TIS-013` → `VERIFIED` provisional contract), `DEVELOPMENT_ROADMAP.md`, `ACCEPTANCE_CRITERIA.md` (`AC-015`, `AC-016` → `PASSED`), `API_DESIGN.md` (Section 2.4), and created `tests/phase-10/PHASE_10_INTEGRATION_TESTS.md`.
+
+### Files Created:
+- `src/main/java/com/tis/tenderintelligence/service/TenderAnalysisService.java`
+- `src/main/java/com/tis/tenderintelligence/controller/TenderAnalysisController.java`
+- `src/test/java/com/tis/tenderintelligence/service/TenderAnalysisServiceTest.java`
+- `src/test/java/com/tis/tenderintelligence/controller/TenderAnalysisControllerTest.java`
+- `src/test/java/com/tis/tenderintelligence/controller/TenderAnalysisIntegrationTest.java`
+- `tests/phase-10/PHASE_10_INTEGRATION_TESTS.md`
+
+### Files Modified:
+- `src/main/java/com/tis/tenderintelligence/service/DocumentParsingService.java`
+- `src/test/java/com/tis/tenderintelligence/TenderIntelligenceApplicationTests.java`
+- `docs/architecture/API_DESIGN.md`
+- `project-management/TASK_TRACKER.md`
+- `project-management/DEVELOPMENT_ROADMAP.md`
+- `project-management/ACCEPTANCE_CRITERIA.md`
+- `project-management/DEVELOPMENT_LOGBOOK.md`
+
+### Technical Decisions:
+- Reused `DocumentParsingService` (via `parseToParsedDocument`) inside `TenderAnalysisService` so `FileValidationService`, `DocumentParserFactory`, isolated temp-file staging, OCR fallback handling, and `ParsedDocument.pages` metadata (`ocrApplied`) remain in a single place with zero duplication.
+- Returned provisional `TenderExtractionResponse` (`provisional-1.0`) directly via `ResponseEntity<TenderExtractionResponse>` after Jakarta Validation & domain provenance validation in `StructuredJsonGenerationService.buildResponse`.
+
+### Tests Executed:
+- `mvn clean test` (`BypassSandbox: true`) → `Tests run: 106, Failures: 0, Errors: 0, Skipped: 0`, 0 compiler warnings (`-Xlint:all`).
+- `mvn clean package` (`BypassSandbox: true`) → `Tests run: 106, Failures: 0, Errors: 0, Skipped: 0`, built `target/tender-intelligence-system-0.1.0-SNAPSHOT.jar` (`BUILD SUCCESS` in `21.306 s`).
+- `git diff --check` (`BypassSandbox: true`) → exit code `0`.
+
+### Test Status:
+PASS (`106/106` tests passing; `mvn clean package` succeeded)
+
+### Remaining Tasks:
+- Phase 11 (`TIS-014` — Full QA Suite) and Phase 12 (`TIS-015` — Final Release).
+- Official Challenge 2 specification reconciliation (`TIS-002B`, `BLOCKED`) and live host Tesseract OCR verification (`TIS-008`).
+
+### Known Issues:
+- Official Challenge 2 JSON schema and endpoint path (`OQ-02`, `OQ-04`, `OQ-05`) remain unconfirmed.
+- Live Tesseract CLI execution (`TIS-008`) remains unverified on this host (Tesseract not installed locally).
+
+### Next Recommended Action:
+- User reviews Phase 10 deliverables, commits changes, and authorizes Phase 11 (`TIS-014` — Testing and Quality Assurance).
+
+### Git Status:
+- Uncommitted Phase 10 source, test, and documentation changes in working tree; awaiting user commit authorization.
+
+---
+
+## Phase 11 Entry (`TIS-014` — Full QA Suite, Defect Fixes & Verification)
+
+**Date:** 2026-12-06
+**Task ID:** `TIS-014`
+**Status:** Completed (`VERIFIED`)
+
+### Summary of Actions:
+- Designed and added `src/test/java/com/tis/tenderintelligence/qa/PipelineEdgeCaseQaTest.java` (7 tests) and `src/test/java/com/tis/tenderintelligence/qa/EndToEndAndConcurrencyQaTest.java` (3 tests) covering security/validation edge cases, Excel/PDF parser edge cases, mocked OCR timeout cleanup, normalizer idempotency/precision, extraction isolation, multi-lot multi-valued bidding conditions, and 8-thread concurrent uploads (`AC-106`).
+- Reproduced and fixed 2 genuine defects:
+  1. `PumpParameterExtractor.java`: expanded `BIDDING_EXCLUSION` and tightened `isLikelyTechnicalKey` (`supply` matching) so commercial/experience clauses (e.g., `"Previous supply experience: 5 years mandatory"`, warranty, PBG, delivery period, retention) do not leak into `PumpRequirement.additionalRequirements`.
+  2. `BiddingConditionExtractionService.java`: added `effectiveScopeToken(...)` across both `bucketKeyFor(...)` and `hasDistinctScopeQualifier(...)` so distinct lot/package/schedule qualifiers on multi-valued conditions (e.g., `Lot 1` vs `Lot 2` `INSPECTION_TESTING`) are preserved without false deduplication.
+- Created `docs/PHASE_11_QA_REPORT.md` and updated `project-management/TASK_TRACKER.md` and `project-management/ACCEPTANCE_CRITERIA.md`.
+
+### Verification Results:
+- `mvn clean test` (`BypassSandbox: true`) -> `Tests run: 116, Failures: 0, Errors: 0, Skipped: 0`, 0 compiler warnings (`-Xlint:all`).
+- `mvn clean package` (`BypassSandbox: true`) -> `Tests run: 116, Failures: 0, Errors: 0, Skipped: 0`, built `target/tender-intelligence-system-0.1.0-SNAPSHOT.jar`.
+- `git diff --check` (`BypassSandbox: true`) -> exit code `0`.
+
+### Remaining Tasks:
+- Phase 12 (`TIS-015` — Final Documentation & Release Checklist).
+- Official Challenge 2 schema reconciliation (`TIS-002B`, `BLOCKED`) and live host Tesseract execution (`TIS-008`, `IN_PROGRESS`).
+
+### Git Status:
+- Uncommitted working-tree changes across Phases 10–11; no commits or pushes performed.
+
+---
+
+## Phase 12 Entry (`TIS-015` — Final Documentation, Architecture Cleanup & Release Readiness)
+
+**Date:** 2026-12-06
+**Task ID:** `TIS-015`
+**Status:** Completed (`VERIFIED`)
+
+### Summary of Actions:
+- Resolved `AC-018` package-level mutual dependency (`parser <-> service`) by introducing `com.tis.tenderintelligence.parser.OcrEngine`, extending `OcrService extends OcrEngine`, updating `PdfDocumentParser` to inject `OcrEngine`, and adding `ArchitectureBoundariesTest` to enforce acyclic package boundaries.
+- Updated `README.md` from Phase 05 to the complete Phase 12 baseline covering overview, tech stack, architecture, project structure, prerequisites, setup, execution, API reference, `provisional-1.0` output format, testing, and known limitations.
+- Created `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/CONFIGURATION.md`, `docs/RELEASE_CHECKLIST.md`, and `docs/PHASE_12_FINAL_REPORT.md`.
+- Audited documentation consistency across `README.md`, `docs/`, and `project-management/` (`RELEASE_CHECKLIST.md`, `ACCEPTANCE_CRITERIA.md`, `TASK_TRACKER.md`, `DEVELOPMENT_LOGBOOK.md`), preserving `TIS-008` (`IN_PROGRESS`) and `TIS-002B` (`BLOCKED`).
+
+### Verification Results:
+- `mvn clean test` (`BypassSandbox: true`) -> `Tests run: 117, Failures: 0, Errors: 0, Skipped: 0`, 0 compiler warnings (`-Xlint:all`).
+- `mvn clean package` (`BypassSandbox: true`) -> `Tests run: 117, Failures: 0, Errors: 0, Skipped: 0`, built `target/tender-intelligence-system-0.1.0-SNAPSHOT.jar`.
+- `git diff --check` (`BypassSandbox: true`) -> exit code `0`.
+
+### Git Status:
+- Uncommitted working-tree changes across Phases 10–12 on `main`; no commits or pushes performed.

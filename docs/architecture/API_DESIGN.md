@@ -1,6 +1,7 @@
 # API Design: Tender Intelligence System (TIS)
 
-**Status:** Phase 5 Parsing, Upload & Health Endpoints Implemented (Provisional Contracts Pending `OQ-01`–`OQ-05`)  
+**Status:** Phase 10 End-to-End Analysis, Parsing, Upload & Health Endpoints Implemented (Provisional Contracts Pending `OQ-01`–`OQ-05`)
+
 **Last Updated:** 2026-12-06
 
 > [!IMPORTANT]
@@ -15,7 +16,7 @@
 | `/api/v1/health` | `GET` | Service readiness check returning status, application name, and timestamp | **Implemented (Phase 3)** |
 | `/api/v1/documents/upload` | `POST` | Multipart tender upload, security/signature validation, and format metadata response | **Implemented (Phase 4 — Provisional Contract)** |
 | `/api/v1/documents/parse` | `POST` | Multipart tender upload, validation, and raw text/cell extraction with source-location metadata | **Implemented (Phase 5 — Provisional Contract)** |
-| `/api/v1/tenders/analyze` | `POST` | Full end-to-end extraction returning structured pump specs & bidding conditions | **Planned (Phase 10 — Provisional Pending `OQ-02`, `OQ-05`)** |
+| `/api/v1/tenders/analyze` | `POST` | End-to-end validation, parsing (with OCR delegation), normalization, pump & bidding extraction returning provisional `TenderExtractionResponse` | **Implemented (Phase 10 — Provisional Pending `OQ-02`, `OQ-05`)** |
 
 ---
 
@@ -74,6 +75,12 @@
     "timestamp": "2026-12-06T04:29:29.458064400Z"
   }
   ```
+
+### 2.4 `POST /api/v1/tenders/analyze` *(Provisional Contract — Phase 10)*
+- **Purpose:** Execute the full end-to-end pipeline (`DocumentParsingService.parseToParsedDocument` → `TextNormalizationService.normalize` → `PumpRequirementExtractionService.extract` + `BiddingConditionExtractionService.extract` → `StructuredJsonGenerationService.buildResponse`) and return the unified provisional `TenderExtractionResponse` (`schemaVersion: "provisional-1.0"`).
+- **Request:** `Content-Type: multipart/form-data`, required form field `file` (`.pdf`, `.xlsx`, `.xls`).
+- **Success Response (`200 OK`, `application/json`):** Returns `TenderExtractionResponse` (`schemaVersion`, `document`, `extractionSummary`, `pumpRequirements`, `biddingConditions`, `biddingConditionsByCategory`, `missingBiddingCategories`, `unresolvedItems`, `warnings`). Mixed PDFs missing OCR retain `parsingStatus: "PARTIAL_SUCCESS"` with preserved warnings rather than failing.
+- **Error Scenarios:** Controlled `ErrorResponseDto` responses via `GlobalExceptionHandler`: `400` (`MISSING_FILE`, `EMPTY_FILE`, `INVALID_FILENAME`, `INVALID_FILE_SIGNATURE`, `MIME_TYPE_MISMATCH`), `413` (`FILE_TOO_LARGE`), `415` (`UNSUPPORTED_FILE_TYPE`), `422` (`CORRUPTED_DOCUMENT`, `ENCRYPTED_DOCUMENT`, `DOCUMENT_PARSING_FAILED`), `503` (`OCR_ENGINE_UNAVAILABLE` on scanned-only PDF when OCR unavailable), `500` (`OCR_PROCESSING_FAILED`, `OUTPUT_VALIDATION_FAILED`, `JSON_SERIALIZATION_FAILED`, `INTERNAL_SERVER_ERROR`).
 
 ---
 

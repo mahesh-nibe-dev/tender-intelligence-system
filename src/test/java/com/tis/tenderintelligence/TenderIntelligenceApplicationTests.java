@@ -1,12 +1,14 @@
 package com.tis.tenderintelligence;
 
 import com.tis.tenderintelligence.config.AppProperties;
+import com.tis.tenderintelligence.controller.TenderAnalysisController;
 import com.tis.tenderintelligence.exception.GlobalExceptionHandler;
 import com.tis.tenderintelligence.health.HealthController;
 import com.tis.tenderintelligence.service.BiddingConditionExtractionService;
 import com.tis.tenderintelligence.service.HealthService;
 import com.tis.tenderintelligence.service.PumpRequirementExtractionService;
 import com.tis.tenderintelligence.service.StructuredJsonGenerationService;
+import com.tis.tenderintelligence.service.TenderAnalysisService;
 import com.tis.tenderintelligence.service.TextNormalizationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,6 +50,12 @@ class TenderIntelligenceApplicationTests {
     private StructuredJsonGenerationService structuredJsonGenerationService;
 
     @Autowired
+    private TenderAnalysisService tenderAnalysisService;
+
+    @Autowired
+    private TenderAnalysisController tenderAnalysisController;
+
+    @Autowired
     private MockMvc mockMvc;
 
     @Test
@@ -60,6 +68,8 @@ class TenderIntelligenceApplicationTests {
         assertThat(pumpRequirementExtractionService).isNotNull();
         assertThat(biddingConditionExtractionService).isNotNull();
         assertThat(structuredJsonGenerationService).isNotNull();
+        assertThat(tenderAnalysisService).isNotNull();
+        assertThat(tenderAnalysisController).isNotNull();
     }
 
     @Test

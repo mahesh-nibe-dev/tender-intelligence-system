@@ -4,6 +4,7 @@ import com.tis.tenderintelligence.config.AppProperties;
 import com.tis.tenderintelligence.exception.GlobalExceptionHandler;
 import com.tis.tenderintelligence.health.HealthController;
 import com.tis.tenderintelligence.service.HealthService;
+import com.tis.tenderintelligence.service.PumpRequirementExtractionService;
 import com.tis.tenderintelligence.service.TextNormalizationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +37,9 @@ class TenderIntelligenceApplicationTests {
     private TextNormalizationService textNormalizationService;
 
     @Autowired
+    private PumpRequirementExtractionService pumpRequirementExtractionService;
+
+    @Autowired
     private MockMvc mockMvc;
 
     @Test
@@ -45,6 +49,7 @@ class TenderIntelligenceApplicationTests {
         assertThat(healthService).isNotNull();
         assertThat(globalExceptionHandler).isNotNull();
         assertThat(textNormalizationService).isNotNull();
+        assertThat(pumpRequirementExtractionService).isNotNull();
     }
 
     @Test

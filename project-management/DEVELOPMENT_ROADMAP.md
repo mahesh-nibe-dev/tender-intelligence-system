@@ -1,7 +1,7 @@
 # Development Roadmap: Tender Intelligence System (TIS)
 
 **Last Updated:** 2026-12-06  
-**Current Phase:** Phase 06 — Text Normalization (`VERIFIED` — Ready for Phase 07 Pump Requirement Extraction upon authorization; Phase 05 `TIS-008` live host Tesseract execution remains pending host binary install)
+**Current Phase:** Phase 07 — Pump Requirement Extraction (`VERIFIED` — Ready for Phase 08 Bidding Condition Extraction upon authorization)
 
 ---
 
@@ -15,7 +15,7 @@
 | **04** | Document Upload and Validation | `VERIFIED` | `POST /api/v1/documents/upload`, extension + magic-byte + OOXML container + MIME + traversal + `10MB` provisional size checks, and 32/32 tests verified |
 | **05** | Document Parsing | `IN_PROGRESS` | `PdfDocumentParser` (`TIS-006`) & `ExcelDocumentParser` (`TIS-007`) `VERIFIED`; `TesseractCliOcrService` (`TIS-008`) verified with mocked/unavailable OCR (live Tesseract host execution pending install) |
 | **06** | Text Normalization | `VERIFIED` | `WhitespaceNormalizer` (NFC + safe whitespace), `UnitNormalizer` (non-converting unit standardization), `TextNormalizationService`, `NormalizedDocument`, and 65/65 tests verified |
-| **07** | Pump Requirement Extraction | `NOT_STARTED` | Multi-pump parameter extraction with missing-value handling & source refs verified |
+| **07** | Pump Requirement Extraction | `VERIFIED` | `PumpIdentifierExtractor`, `PumpParameterExtractor`, `PumpRequirementExtractionService`, multi-pump association, conflict/ambiguity/missing handling, provenance, and 78/78 tests verified |
 | **08** | Bidding Condition Extraction | `NOT_STARTED` | Condition categorization, eligibility, mandatory docs & source refs verified |
 | **09** | Structured JSON Generation | `NOT_STARTED` | Challenge-compliant JSON models, Jackson serialization, Jakarta Validation verified |
 | **10** | System Integration | `NOT_STARTED` | End-to-end workflow connected with global exception handling & integration tests passing |

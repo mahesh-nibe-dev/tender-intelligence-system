@@ -540,3 +540,67 @@ PASS (`65/65` automated tests + live application startup & health verification p
 
 ### Git Status:
 - Uncommitted Phase 6 source, test, and documentation changes in working tree; awaiting user commit authorization.
+
+
+---
+
+## Development Entry: 2026-12-06 12:32 IST
+
+### Phase:
+Phase 07: Pump Requirement Extraction
+
+### Tasks Completed:
+- Inspected repository structure, Phase 5–6 models/services, and clean `main` branch (`3cdf946`).
+- Created immutable Phase 7 extraction models (`ExtractionStatus`, `PumpParameterType`, `ExtractedParameter`, `PumpRequirement`, `PumpExtractionResult`) reusing `SourceLocation`, `DocumentFormat`, and `ParsingStatus`.
+- Implemented `PumpIdentifierExtractor` (supporting `P-101`, `P-102A`, `P-101A/B`, `PU-01`, `Pump #2`, pump descriptions, types, quantities, and duty/standby without confusing `API 610`, `IP55`, `SS316L`, or `400V/50Hz`).
+- Implemented `PumpParameterExtractor` covering hydraulic, motor, assigned/unassigned material specifications, operating conditions, and additional technical specs while preserving raw numbers, leading zeros, negative values, ranges, and technical identifiers.
+- Implemented `PumpRequirementExtractionService` handling Excel row label-value pairing, PDF line extraction, contextual pump association, ambiguous multi-pump isolation (`unresolvedParameters`), conflict detection (`CONFLICTING` preserving all candidates + sources), missing core field reporting, and `SourceLocation` provenance.
+- Added 13 new JUnit 5 tests (`PumpIdentifierExtractorTest`, `PumpParameterExtractorTest`, `PumpRequirementExtractionServiceTest`) plus Spring context wiring verification in `TenderIntelligenceApplicationTests`.
+- Updated `TASK_TRACKER.md` (`TIS-010` → `VERIFIED`), `DEVELOPMENT_ROADMAP.md`, `ACCEPTANCE_CRITERIA.md`, and created `tests/phase-07/PHASE_07_EXTRACTION_TESTS.md`.
+
+### Files Created:
+- `src/main/java/com/tis/tenderintelligence/model/ExtractionStatus.java`
+- `src/main/java/com/tis/tenderintelligence/model/PumpParameterType.java`
+- `src/main/java/com/tis/tenderintelligence/model/ExtractedParameter.java`
+- `src/main/java/com/tis/tenderintelligence/model/PumpRequirement.java`
+- `src/main/java/com/tis/tenderintelligence/model/PumpExtractionResult.java`
+- `src/main/java/com/tis/tenderintelligence/extractor/PumpIdentifierExtractor.java`
+- `src/main/java/com/tis/tenderintelligence/extractor/PumpParameterExtractor.java`
+- `src/main/java/com/tis/tenderintelligence/service/PumpRequirementExtractionService.java`
+- `src/test/java/com/tis/tenderintelligence/extractor/PumpIdentifierExtractorTest.java`
+- `src/test/java/com/tis/tenderintelligence/extractor/PumpParameterExtractorTest.java`
+- `src/test/java/com/tis/tenderintelligence/service/PumpRequirementExtractionServiceTest.java`
+- `tests/phase-07/PHASE_07_EXTRACTION_TESTS.md`
+
+### Files Modified:
+- `src/test/java/com/tis/tenderintelligence/TenderIntelligenceApplicationTests.java`
+- `project-management/TASK_TRACKER.md`
+- `project-management/DEVELOPMENT_ROADMAP.md`
+- `project-management/ACCEPTANCE_CRITERIA.md`
+- `project-management/DEVELOPMENT_LOGBOOK.md`
+
+### Technical Decisions:
+- Reused `SourceLocation` directly across extraction outputs and preserved numeric values/ranges as exact `String`s (`numericValue`) alongside `rawValue` and `unit` so leading zeros (`007.50`) and precision (`0.0045`) are never altered.
+- Grouped adjacent Excel label/value cells on the same `(sheetName, rowNumber)` while attaching the value cell's exact `SourceLocation` (`rowNumber`, `columnNumber`, `cellReference`).
+- Kept existing REST upload (`/upload`) and parse (`/parse`) endpoints unchanged, exposing Phase 7 cleanly at service level (`PumpRequirementExtractionService`) until Phase 10 integration.
+
+### Tests Executed:
+- `mvn clean test` (`BypassSandbox: true`) → `Tests run: 78, Failures: 0, Errors: 0, Skipped: 0`, 0 compiler warnings (`-Xlint:all`).
+- `mvn clean package` (`BypassSandbox: true`) → `Tests run: 78, Failures: 0, Errors: 0, Skipped: 0`, built `target/tender-intelligence-system-0.1.0-SNAPSHOT.jar` (`BUILD SUCCESS`).
+
+### Test Status:
+PASS (`78/78` tests passing; `mvn clean package` succeeded)
+
+### Remaining Tasks:
+- Phase 08 (`TIS-011` — Bidding Condition Extraction) and Phase 09 (`TIS-012` — Structured JSON Generation).
+- Official Challenge 2 specification reconciliation (`TIS-002B`) and live host Tesseract OCR verification (`TIS-008`).
+
+### Known Issues:
+- Horizontal multi-column Excel matrices (multiple pump tags across columns on one header row) clear active single-pump context to prevent incorrect parameter assignment.
+- Official Challenge 2 field names and output schema (`OQ-02`, `AC-204`) remain pending.
+
+### Next Recommended Action:
+- User reviews Phase 7 deliverables, commits changes, and authorizes Phase 08 (`TIS-011` — Bidding Condition Extraction).
+
+### Git Status:
+- Uncommitted Phase 7 source, test, and documentation changes in working tree; awaiting user commit authorization.

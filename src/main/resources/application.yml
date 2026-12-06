@@ -4,6 +4,11 @@ spring:
   web:
     resources:
       add-mappings: false
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: ${TIS_UPLOAD_MAX_FILE_SIZE:10MB}
+      max-request-size: ${TIS_UPLOAD_MAX_REQUEST_SIZE:12MB}
 
 server:
   port: ${SERVER_PORT:8080}
@@ -24,6 +29,26 @@ management:
 tis:
   app:
     name: ${spring.application.name}
+  upload:
+    max-file-size-bytes: ${TIS_UPLOAD_MAX_SIZE_BYTES:10485760}
+    allowed-extensions:
+      - pdf
+      - xlsx
+      - xls
+  parsing:
+    temp-dir: ${TIS_PARSING_TEMP_DIR:${java.io.tmpdir}/tis-parsing}
+    max-pdf-pages: ${TIS_PARSING_MAX_PDF_PAGES:100}
+    pdf-in-memory-threshold-bytes: ${TIS_PARSING_PDF_MEMORY_BYTES:2097152}
+    min-text-chars-per-page: ${TIS_PARSING_MIN_TEXT_CHARS:20}
+  ocr:
+    enabled: ${TIS_OCR_ENABLED:true}
+    executable-path: ${TIS_OCR_EXECUTABLE:tesseract}
+    tessdata-path: ${TIS_OCR_TESSDATA_PATH:}
+    language: ${TIS_OCR_LANGUAGE:eng}
+    dpi: ${TIS_OCR_DPI:200}
+    max-image-width: ${TIS_OCR_MAX_IMAGE_WIDTH:4000}
+    max-image-height: ${TIS_OCR_MAX_IMAGE_HEIGHT:4000}
+    timeout-seconds: ${TIS_OCR_TIMEOUT_SECONDS:30}
 
 logging:
   level:

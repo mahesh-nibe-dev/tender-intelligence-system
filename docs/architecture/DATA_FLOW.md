@@ -11,11 +11,11 @@
 sequenceDiagram
     autonumber
     actor Client as Sales Engineer / Client
-    participant Ctrl as TenderController
-    participant Svc as TenderProcessingService
-    participant Val as FileValidator & OutputValidator
-    participant Temp as TempFileStorageService
-    participant Router as DocumentParserRouter
+    participant Ctrl as DocumentParsingController
+    participant Svc as DocumentParsingService
+    participant Val as FileValidationService
+    participant Temp as Isolated Temp Storage
+    participant Router as DocumentParserFactory (PDFBox / POI / OCR)
     participant Norm as TextNormalizer
     participant Pump as PumpRequirementExtractor
     participant Bid as BiddingConditionExtractor
@@ -49,7 +49,7 @@ sequenceDiagram
 |---|---|---|---|---|
 | **1. Boundary Validation** | `MultipartFile` | Check presence, `size > 0`, `size <= max`, extension + magic bytes, sanitize name | `ValidatedUpload` | `sanitizedFilename` |
 | **2. Isolated Storage** | Stream bytes | Write to `<tempDir>/<uuid>.<ext>` | `Path tempFile` | Logical filename carried separately |
-| **3. Document Parsing** | `tempFile` + `DocumentFormat` | PDFBox (`PDF_TEXT`), POI (`XLSX`/`XLS`), or PDFBox+Tesseract (`PDF_SCANNED`/`PDF_MIXED`) | `ParsedDocument` (`List<DocumentSegment>`) | `pageNumber` (PDF/OCR) or `sheetName`, `rowIndex`, `cellRef` (Excel) |
+| **3. Document Parsing *(Implemented Phase 5)*** | `tempFile` + `DocumentFormat` | PDFBox (`PdfDocumentParser` with `OcrService` fallback per low-text page) or POI (`ExcelDocumentParser` for `.xlsx`/`.xls`) | `ParsedDocument` (`List<ParsedTextBlock>`) | `pageNumber` (PDF/OCR) or `sheetName`, `rowNumber`, `columnNumber`, `cellReference` (Excel) |
 | **4. Normalization** | `ParsedDocument` | Clean whitespace/encoding, standardize unit labels without altering raw digits | `NormalizedDocument` | Segment-level `SourceReference` preserved 1:1 |
 | **5. Parallel-Independent Extraction** | `NormalizedDocument` | `PumpRequirementExtractor` groups per pump; `BiddingConditionExtractor` categorizes clauses; detects missing & conflicting values | `TenderExtractionResult` | Every `ExtractedValue` & `BiddingCondition` holds `SourceReference` |
 | **6. Mapping & Output Validation** | `TenderExtractionResult` | Map `model` → provisional `dto`; run Jakarta `Validator` | Validated `TenderAnalysisResponse` | Provenance projected per Challenge 2 schema (`OQ-02`) |

@@ -1,71 +1,87 @@
 # API Design: Tender Intelligence System (TIS)
 
-**Status:** **PROVISIONAL** — Endpoint URIs, Batch Semantics, and Output JSON Schema Await Official Challenge 2 Confirmation (`OQ-01`, `OQ-02`, `OQ-04`, `OQ-05`)  
+**Status:** Phase 5 Parsing, Upload & Health Endpoints Implemented (Provisional Contracts Pending `OQ-01`–`OQ-05`)  
 **Last Updated:** 2026-12-06
 
-> [!CAUTION]
-> **Do Not Freeze Contracts Prematurely:** All endpoint paths, multipart parameter names, response keys, and status enums below are **provisional proposals** for Phase 2 architecture alignment. They must be reconciled against the official **Analyzer Technologies Challenge 2** specification (`TIS-002B`) before locking Phase 03/09 DTOs.
+> [!IMPORTANT]
+> `GET /api/v1/health` and `POST /api/v1/documents/upload` are implemented as clean, reversible Phase 3–4 foundations. Exact Challenge 2 extraction endpoint paths and the final extracted JSON schema remain provisional pending official specification review (`TIS-002B`).
 
 ---
 
-## 1. Proposed Endpoints Summary (Provisional)
+## 1. Endpoints Summary
 
-| Endpoint (Provisional) | Method | Purpose | Status |
+| Endpoint | Method | Purpose | Implementation Status |
 |---|---|---|---|
-| `/api/v1/tenders/analyze` | `POST` | Upload a tender document and return extracted pump requirements and bidding conditions as JSON | `PROVISIONAL` (`OQ-04`, `OQ-05`) |
-| `/api/v1/health` | `GET` | Lightweight service readiness and OCR configuration status check | `PROPOSED` (`FR-28`) |
+| `/api/v1/health` | `GET` | Service readiness check returning status, application name, and timestamp | **Implemented (Phase 3)** |
+| `/api/v1/documents/upload` | `POST` | Multipart tender upload, security/signature validation, and format metadata response | **Implemented (Phase 4 — Provisional Contract)** |
+| `/api/v1/documents/parse` | `POST` | Multipart tender upload, validation, and raw text/cell extraction with source-location metadata | **Implemented (Phase 5 — Provisional Contract)** |
+| `/api/v1/tenders/analyze` | `POST` | Full end-to-end extraction returning structured pump specs & bidding conditions | **Planned (Phase 10 — Provisional Pending `OQ-02`, `OQ-05`)** |
 
 ---
 
-## 2. Endpoint Specifications (Provisional)
+## 2. Implemented Endpoints
 
-### 2.1 `POST /api/v1/tenders/analyze` *(Provisional)*
+### 2.1 `POST /api/v1/documents/upload` *(Provisional Contract)*
+- **Purpose:** Accept a tender file via `multipart/form-data`, validate size/filename/extension/signature/MIME, detect `DocumentFormat` (`PDF`, `XLSX`, `XLS`), and return validated metadata without parsing contents.
+- **Request:** `Content-Type: multipart/form-data`, required form field `file`.
+- **Success Response (`200 OK`, `application/json`):**
+  ```json
+  {
+    "status": "SUCCESS",
+    "message": "Document uploaded and validated successfully",
+    "document": {
+      "originalFileName": "tender.pdf",
+      "format": "PDF",
+      "sizeInBytes": 102400
+    }
+  }
+  ```
+- **Validation & Error Scenarios:**
+  - Missing `file` part or `0`-byte file → `400 Bad Request` (`MISSING_FILE` / `EMPTY_FILE`)
+  - Blank filename or path traversal (`..`, `/`, `\`, control chars) → `400 Bad Request` (`INVALID_FILENAME`)
+  - Disallowed or missing extension → `415 Unsupported Media Type` (`UNSUPPORTED_FILE_TYPE`)
+  - Extension/signature mismatch or invalid container → `400 Bad Request` (`INVALID_FILE_SIGNATURE`)
+  - Explicit `Content-Type` contradiction → `400 Bad Request` (`MIME_TYPE_MISMATCH`)
+  - Exceeds configurable max file size (`10MB` provisional default) → `413 Payload Too Large` (`FILE_TOO_LARGE`)
 
-- **Purpose:** Accept a tender document (`.pdf`, `.xlsx`, `.xls`, or scanned PDF), run parsing, normalization, and domain extraction, and return structured JSON.
-- **HTTP Method:** `POST`
-- **Content-Type:** `multipart/form-data`
-- **Request (Provisional):**
-  - Form field `file` (`MultipartFile`, required): Tender document binary. *(Note: If `OQ-04` confirms multi-file tender bundles, controller signature can extend cleanly to `List<MultipartFile>` or add a batch endpoint without rewriting `parser`/`extractor`.)*
-- **Validation Rules (`FileValidator`):**
-  - `file` must be present and `size > 0` (`400 Bad Request`).
-  - `size <= tis.upload.max-file-size` (`413 Payload Too Large`; exact limit pending `OQ-07`).
-  - Extension and magic bytes must match an allowed format (`415 Unsupported Media Type`).
-- **Response (`200 OK`, `application/json` — Provisional Conceptual Structure Only, NOT Official Schema):**
-  - Returns validated JSON representing:
-    - Document & processing metadata (`documentName`, `detectedFormat`, `processingStatus`, `warnings`)
-    - Extracted `pumps` list (per-pump technical parameters with raw value, unit, status, and `sourceReference`)
-    - Extracted `biddingConditions` list (categorized clauses with `sourceReference`)
-  - *Exact field names, nesting, unit structure, and null conventions remain pending `OQ-02`.*
-- **Error Scenarios:**
+### 2.2 `POST /api/v1/documents/parse` *(Provisional Contract — Phase 5)*
+- **Purpose:** Validate a tender document using Phase 4 rules and extract raw text/cell content with `SourceLocation` metadata (without pump/bid domain extraction).
+- **Request:** `Content-Type: multipart/form-data`, required form field `file`.
+- **Success Response (`200 OK`, `application/json`):**
+  ```json
+  {
+    "documentName": "digital.pdf",
+    "documentFormat": "PDF",
+    "parsingStatus": "SUCCESS",
+    "content": [
+      {
+        "text": "Pump capacity: 100 m3/hr",
+        "source": { "pageNumber": 1 }
+      }
+    ],
+    "warnings": []
+  }
+  ```
+- **Error Scenarios:** Includes all `POST /api/v1/documents/upload` errors (`400`, `413`, `415`) plus `422 Unprocessable Entity` (`CORRUPTED_DOCUMENT`, `ENCRYPTED_DOCUMENT`, `DOCUMENT_PARSING_FAILED`), `503 Service Unavailable` (`OCR_ENGINE_UNAVAILABLE` when a scanned-only PDF is uploaded without Tesseract installed), and `500 Internal Server Error` (`OCR_PROCESSING_FAILED`).
 
-| Scenario | Error Code (Provisional) | HTTP Status |
-|---|---|---|
-| Missing `file` part or empty (`0`-byte) upload | `MISSING_FILE` / `EMPTY_FILE` | `400 Bad Request` |
-| Unsupported extension or spoofed magic bytes | `UNSUPPORTED_FILE_TYPE` | `415 Unsupported Media Type` |
-| Exceeds configured max upload size | `FILE_TOO_LARGE` | `413 Payload Too Large` |
-| Corrupted or password-protected PDF/Excel | `CORRUPTED_DOCUMENT` / `ENCRYPTED_DOCUMENT` | `422 Unprocessable Entity` |
-| Tesseract OCR binary/`tessdata` unavailable or OCR failure | `OCR_ENGINE_UNAVAILABLE` / `OCR_FAILED` | `500 Internal Server Error` |
-| Internal extraction or Jakarta output validation failure | `EXTRACTION_FAILED` / `OUTPUT_VALIDATION_FAILED` | `500 Internal Server Error` |
+### 2.3 `GET /api/v1/health`
+- **Purpose:** Verify application startup and availability without exposing sensitive environment details.
+- **Response (`200 OK`, `application/json`):**
+  ```json
+  {
+    "status": "UP",
+    "application": "tender-intelligence-system",
+    "timestamp": "2026-12-06T04:29:29.458064400Z"
+  }
+  ```
 
 ---
 
-### 2.2 `GET /api/v1/health` *(Proposed Operational Endpoint)*
+## 3. Standardized Error Response (`ErrorResponseDto`)
 
-- **Purpose:** Verify Spring Boot application startup, readiness, and optional Tesseract OCR availability during Phase 03+ verification and demos.
-- **HTTP Method:** `GET`
-- **Request:** No parameters or request body.
-- **Response (`200 OK`, `application/json` — Provisional):**
-  - `{ "status": "UP", "service": "tender-intelligence-system", "ocrConfigured": true|false }`
-- **Validation:** None required.
-- **Error Scenarios:** Service unavailable if Spring context fails startup (`503`/`500`).
-
----
-
-## 3. Standardized Error Response Contract (Provisional)
-
-Every failed API call routes through `GlobalExceptionHandler` (`@RestControllerAdvice`) to return consistent UTF-8 JSON (`ErrorResponseDto`, exact field names pending `OQ-05`):
-- `timestamp` (ISO-8601 UTC)
-- `status` (HTTP status integer)
-- `errorCode` (machine-readable TIS error code)
-- `message` (safe, user-readable explanation; never includes stack traces, host filesystem paths, or raw tender text)
+All `4xx`/`5xx` failures route through `GlobalExceptionHandler` (`@RestControllerAdvice`) returning:
+- `timestamp` (ISO-8601 `Instant`)
+- `status` (HTTP status code)
+- `errorCode` (`ErrorCode` enum name)
+- `message` (safe client message; no stack traces or internal paths)
 - `path` (request URI)

@@ -139,3 +139,41 @@ This log records architectural, technical, and governance decisions. Proposed te
 - **Alternatives Considered:** Per-controller try/catch blocks or keeping files under client filenames. Rejected due to duplicated error logic and security/cleanup risk.
 - **Consequences:** Predictable `4xx`/`5xx` JSON error handling and deterministic disk cleanup across all failure paths.
 - **Dependencies:** `FR-02`, `FR-27`, `NFR-05`.
+
+
+## ADR-016: Inspect OOXML `.xlsx` Containers via JDK `ZipInputStream` in Phase 4
+- **Decision ID:** ADR-016
+- **Decision:** Validate `.xlsx` uploads in `FileTypeDetector` using JDK `java.util.zip.ZipInputStream` (checking for `[Content_Types].xml` and `xl/workbook.xml` entry names without decompressing XML bodies) instead of adding Apache POI in Phase 4.
+- **Status:** `ACCEPTED`
+- **Reason:** Checking only `PK` ZIP bytes is insufficient (plain `.zip` and `.docx` also start with `PK`), while adding Apache POI in Phase 4 would violate the Phase 4 dependency/parsing boundary. Inspecting entry headers via standard-library `ZipInputStream` avoids premature dependencies and mitigates zip-bomb/XXE risk.
+- **Alternatives Considered:** Adding `poi-ooxml` early in Phase 4, or checking only the 4-byte `PK` header. Rejected to respect Phase 4–5 separation and stronger security.
+- **Consequences:** `.xlsx` validation reliably distinguishes spreadsheets from plain ZIP/`.docx` files with zero extra dependencies; `.xls` remains validated by its 8-byte OLE2 magic header until Phase 05 Apache POI verifies BIFF streams.
+- **Dependencies:** `FR-03`, `TIS-005`, `TIS-007`.
+
+## ADR-017: In-Memory Bounded Validation Without Disk Temp Files in Phase 4
+- **Decision ID:** ADR-017
+- **Decision:** Perform Phase 4 upload validation strictly on bounded `MultipartFile` streams (`10MB` provisional max size enforced by Spring multipart + `UploadProperties`) without writing temporary files to disk.
+- **Status:** `ACCEPTED`
+- **Reason:** Phase 4 does not parse contents with PDFBox, POI, or Tesseract; avoiding premature disk writes eliminates temp-file cleanup failure modes and server path exposure while keeping `DocumentUploadService` ready for Phase 05 parser handoff.
+- **Alternatives Considered:** Writing UUID temp files in Phase 4 and deleting immediately. Deferred to Phase 05 if parsers require `File`/`Path` access.
+- **Consequences:** Zero orphaned temp files on disk in Phase 4; `TempFileStorageService` can be introduced cleanly in Phase 05 if needed.
+- **Dependencies:** `FR-02`, `FR-05`, `TIS-005`.
+
+
+## ADR-018: Separate Provisional `/api/v1/documents/parse` Endpoint Preserving Phase 4 Upload Contract
+- **Decision ID:** ADR-018
+- **Decision:** Introduce `POST /api/v1/documents/parse` via `DocumentParsingController` and `DocumentParsingService` rather than modifying the existing `POST /api/v1/documents/upload` response contract.
+- **Status:** `ACCEPTED`
+- **Reason:** Preserves 100% backward compatibility for Phase 4 validation clients and regression tests while exposing a clean parsing endpoint returning `DocumentParsingResponse` (`ParsedTextBlock` + `SourceLocation`).
+- **Alternatives Considered:** Changing `/api/v1/documents/upload` response payload directly. Rejected to honor Phase 4 stability and clean separation.
+- **Consequences:** Both `/upload` (validation only) and `/parse` (validation + raw parsing) coexist cleanly until Phase 10 integration.
+- **Dependencies:** `TIS-005`, `TIS-006`, `TIS-007`.
+
+## ADR-019: Use PDFBox 3.0.4 Mixed Memory Cache and POI 5.4.0 Read-Only File Loading with ZipSecureFile Defaults
+- **Decision ID:** ADR-019
+- **Decision:** Stage validated `MultipartFile` streams into isolated UUID temp files during parsing (`try/finally` deletion), open PDFs with PDFBox 3.0.4 `Loader.loadPDF(file, MemoryUsageSetting.setupMixed(...).streamCache)`, and open Excel files with POI 5.4.0 `WorkbookFactory.create(file, null, true)` without weakening `ZipSecureFile` limits.
+- **Status:** `ACCEPTED`
+- **Reason:** Avoids loading large PDFs/workbooks entirely into JVM heap, uses PDFBox 3.x APIs natively, preserves POI's built-in zip-bomb defense, and ensures deterministic cleanup of temp files on both success and failure.
+- **Alternatives Considered:** Buffering full `byte[]` in memory or calling `ZipSecureFile.setMinInflateRatio(0)`. Rejected due to OOM and security risks.
+- **Consequences:** Minimal disk footprint strictly inside `tis.parsing.temp-dir`, verified zero leftover files post-request.
+- **Dependencies:** `NFR-01`, `FR-02`, `TIS-006`, `TIS-007`.

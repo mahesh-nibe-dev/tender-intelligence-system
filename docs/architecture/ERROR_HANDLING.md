@@ -29,17 +29,16 @@ flowchart TD
 
 All domain exceptions extend a common base `TisException` carrying an `ErrorCode` enum and target `HttpStatus`:
 
-| Category | Exception Class (Planned) | Trigger Condition | HTTP Status |
-|---|---|---|---|
-| **Invalid Files** | `MissingFileException`, `EmptyFileException`, `InvalidFileException` | Missing multipart field, `0`-byte upload, invalid filename/state | `400 Bad Request` |
-| **Oversized Upload** | `MaxUploadSizeExceededException` *(Spring)* / `FileTooLargeException` | Upload exceeds `tis.upload.max-file-size` (`OQ-07`) | `413 Payload Too Large` |
-| **Unsupported Formats** | `UnsupportedFormatException` | Disallowed extension or magic-byte signature mismatch (`FR-03`) | `415 Unsupported Media Type` |
-| **Corrupted / Encrypted Files** | `CorruptedDocumentException`, `EncryptedDocumentException` | Truncated PDF, broken OOXML/OLE2 stream, password-protected file | `422 Unprocessable Entity` |
-| **Parsing Failures** | `DocumentParsingException` | Unexpected PDFBox / Apache POI read failure or exceeding page limit | `422` or `500` *(depending on input vs. internal fault)* |
-| **OCR Failures** | `OcrUnavailableException`, `OcrProcessingException` | Missing native Tesseract binary/`tessdata` (`500`), or page raster/OCR failure | `500 Internal Server Error` |
-| **Extraction Failures** | `ExtractionException` | Unexpected runtime failure during pump or bidding condition extraction | `500 Internal Server Error` |
-| **Validation Failures** | `OutputValidationException` | Assembled `TenderAnalysisResponse` fails Jakarta Validation (`FR-23`) | `500 Internal Server Error` |
-| **Fallback / Unhandled** | `Exception` (catch-all handler) | Any uncaught exception | `500 Internal Server Error` |
+| Category | Exception Class | Trigger Condition | HTTP Status | Implementation Status |
+|---|---|---|---|---|
+| **Invalid Files** | `InvalidFileException` (`MISSING_FILE`, `EMPTY_FILE`, `INVALID_FILENAME`, `INVALID_FILE_SIGNATURE`, `MIME_TYPE_MISMATCH`) & Spring `MissingServletRequestPartException` / `MultipartException` | Missing `file` part, `0`-byte upload, blank/path-traversal filename, signature mismatch/invalid container, or contradictory MIME type | `400 Bad Request` | **Implemented (Phase 4)** |
+| **Oversized Upload** | `FileSizeExceededException` & Spring `MaxUploadSizeExceededException` | Upload exceeds `tis.upload.max-file-size-bytes` or `spring.servlet.multipart.max-file-size` (`OQ-07`) | `413 Payload Too Large` | **Implemented (Phase 4)** |
+| **Unsupported Formats** | `UnsupportedFileTypeException` (`UNSUPPORTED_FILE_TYPE`) & `HttpMediaTypeNotSupportedException` | Disallowed/missing extension or non-multipart content type | `415 Unsupported Media Type` | **Implemented (Phase 4)** |
+| **Not Found / Method** | `NoHandlerFoundException`, `NoResourceFoundException`, `HttpRequestMethodNotSupportedException` | Unknown endpoint (`404`) or unsupported HTTP method (`405`) | `404` / `405` | **Implemented (Phase 3)** |
+| **Corrupted / Encrypted Files** | `CorruptedDocumentException`, `EncryptedDocumentException`, `DocumentParsingException` | Truncated PDF, broken OOXML/OLE2 stream, password-protected file, or PDF page limit exceeded | `422 Unprocessable Entity` | **Implemented (Phase 5)** |
+| **OCR Failures** | `OcrUnavailableException` (`503`), `OcrProcessingException` (`500`) | Missing Tesseract/`tessdata` on scanned PDF (`503`), or oversized image/OCR timeout/exit failure (`500`) | `503` / `500` | **Implemented (Phase 5)** |
+| **Extraction / Output Validation** | `ExtractionException`, `OutputValidationException` | Extractor runtime fault or Jakarta DTO validation failure | `500` | *Planned (Phases 7–9)* |
+| **Fallback / Unhandled** | `Exception` (catch-all handler) | Any uncaught runtime exception | `500 Internal Server Error` | **Implemented (Phase 3)** |
 
 ---
 

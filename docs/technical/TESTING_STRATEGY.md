@@ -52,3 +52,21 @@ flowchart BT
 - Multiple pumps in a single tender
 - Missing specifications, ambiguous values, and conflicting cross-page values
 - Output JSON syntax & schema validity (once Challenge 2 schema is confirmed)
+
+---
+
+## 5. Implemented Phase 3–5 Test Suites (`src/test/java/`)
+
+- `TenderIntelligenceApplicationTests` (2 tests): Spring context wiring + live `MockMvc` `/api/v1/health`.
+- `HealthControllerTest` (1 test): `@WebMvcTest` + `@MockitoBean` verification of `/api/v1/health`.
+- `GlobalExceptionHandlerTest` (4 tests): `404`, `405`, `400` validation, and `500` non-leakage error DTO verification.
+- `FileTypeDetectorTest` (6 tests): PDF magic bytes, synthetic OOXML `.xlsx` container (`[Content_Types].xml` + `xl/workbook.xml`), plain ZIP / `.docx` rejection, OLE2 `.xls` header, truncated ZIP rejection, and non-document bytes.
+- `FileValidationServiceTest` (7 tests): Valid PDF/XLSX/XLS, `application/octet-stream` compatibility, missing/empty/`413` size, blank/path-traversal filenames, unsupported extensions, extension-signature mismatch, and MIME mismatch.
+- `DocumentUploadServiceTest` (2 tests): Mockito verification of upload orchestration and exception propagation.
+- `DocumentUploadControllerTest` (10 tests): Full `MockMvc` coverage of `POST /api/v1/documents/upload` across valid PDF/XLSX/XLS, missing/empty/unsupported/spoofed/truncated-ZIP/path-traversal/oversized/MIME-mismatch uploads.
+- `PdfDocumentParserTest` (7 tests): Digital multi-page PDF with page numbers, scanned PDF `OcrUnavailableException` when OCR unavailable, mixed PDF `PARTIAL_SUCCESS` with warning, scanned PDF with mocked `OcrService`, OCR processing error propagation, max PDF page limit, corrupted PDF, and encrypted PDF.
+- `ExcelDocumentParserTest` (3 tests): Multi-sheet `.xlsx` & `.xls` extraction (strings, numbers, booleans, formatted dates, blank cells, evaluated formulas, `sheetName`/`rowNumber`/`columnNumber`/`cellReference`), plus corrupted workbook & arbitrary ZIP rejection.
+- `TesseractCliOcrServiceTest` (3 tests): `isAvailable() == false` when disabled/missing executable, `OcrUnavailableException` on `recognizeText`, and image dimension/null guards.
+- `DocumentParserFactoryTest` (2 tests): Format-to-parser resolution (`PDF`, `XLSX`, `XLS`) and missing/null format errors.
+- `DocumentParsingControllerTest` (5 tests): End-to-end `MockMvc` `POST /api/v1/documents/parse` for digital PDF, `.xlsx`, `.xls`, corrupted/encrypted PDF (`422`), scanned PDF without Tesseract (`503`), invalid uploads (`400`/`415`), and asserting zero leftover temp files.
+- **OCR Verification Note:** Tesseract OCR is not installed on this development machine; therefore, scanned-page OCR text recognition is verified via mocked `OcrService`, while unavailable-OCR handling (`503 OCR_ENGINE_UNAVAILABLE`) is verified against the real `TesseractCliOcrService`. Live Tesseract execution remains unverified until Tesseract is installed on a target host.

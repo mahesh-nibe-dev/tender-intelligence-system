@@ -1,7 +1,7 @@
 # Development Roadmap: Tender Intelligence System (TIS)
 
 **Last Updated:** 2026-12-06  
-**Current Phase:** Phase 03 — Project Initialization (`COMPLETED & VERIFIED` — Ready for Phase 04 Document Upload & Validation upon authorization)
+**Current Phase:** Phase 05 — Document Parsing (`IN_PROGRESS` — PDFBox & POI parsers verified; OCR abstraction/unavailable behavior verified; live host Tesseract OCR unverified pending Tesseract install)
 
 ---
 
@@ -12,8 +12,8 @@
 | **01** | Requirement Analysis | `COMPLETE WITH DOCUMENTED ASSUMPTIONS` | Baseline FR/NFR, workflows, I/O, acceptance criteria complete (`TIS-002A`); official spec reconciliation (`TIS-002B`) pending review |
 | **02** | System Architecture | `AWAITING_USER_REVIEW` | Modular monolith, component/data/error/testing/deployment designs complete; API/JSON contracts kept provisional until `TIS-002B` |
 | **03** | Project Initialization | `VERIFIED` | `pom.xml` (`3.5.9`), Java 21 target, `application.yml`, `/api/v1/health`, `GlobalExceptionHandler`, and 7/7 tests verified |
-| **04** | Document Upload and Validation | `NOT_STARTED` | Upload endpoint, format/size validation, temp file safety, and negative tests passing |
-| **05** | Document Parsing | `NOT_STARTED` | PDFBox, POI, and Tesseract OCR parsers implemented with source references & tests passing |
+| **04** | Document Upload and Validation | `VERIFIED` | `POST /api/v1/documents/upload`, extension + magic-byte + OOXML container + MIME + traversal + `10MB` provisional size checks, and 32/32 tests verified |
+| **05** | Document Parsing | `IN_PROGRESS` | `PdfDocumentParser` (`TIS-006`) & `ExcelDocumentParser` (`TIS-007`) `VERIFIED`; `TesseractCliOcrService` (`TIS-008`) verified with mocked/unavailable OCR (live Tesseract host execution pending install) |
 | **06** | Text Normalization | `NOT_STARTED` | Text, whitespace, and unit normalization preserving numerical integrity & tests passing |
 | **07** | Pump Requirement Extraction | `NOT_STARTED` | Multi-pump parameter extraction with missing-value handling & source refs verified |
 | **08** | Bidding Condition Extraction | `NOT_STARTED` | Condition categorization, eligibility, mandatory docs & source refs verified |

@@ -32,25 +32,29 @@ flowchart LR
 
 | Package | Components (Planned) | Responsibility | Allowed Dependencies |
 |---|---|---|---|
-| `controller` | `TenderController`, `HealthController` *(provisional)* | Accept HTTP requests, enforce basic request binding, delegate to `service`, return `ResponseEntity<...>` | `service`, `dto` (never calls `parser` or `extractor` directly) |
-| `service` | `TenderProcessingService`, `TempFileStorageService`, `OutputMappingService` | Orchestrate end-to-end workflow, manage temp file lifecycle (`try/finally`), invoke parsers/extractors/validators, map `model` → `dto` | `parser`, `extractor`, `validation`, `model`, `dto`, `config`, `exception` |
-| `parser` | `DocumentParser` (interface), `DocumentParserRouter`, `PdfTextParser`, `ExcelDocumentParser`, `ScannedPdfOcrParser`, `OcrEngine` (interface), `TesseractOcrEngine` | Detect format/density and read raw document text/table rows into `ParsedDocument` with source provenance | `model`, `config`, `exception`, `util` |
+| `controller` | `DocumentUploadController`, `DocumentParsingController` *(implemented)*; `TenderController` *(planned Phase 10)* | Accept HTTP multipart requests, delegate to `service`, return `ResponseEntity<...>` | `service`, `dto` (never calls `parser` or `extractor` directly) |
+| `service` | `HealthService`, `DocumentUploadService`, `DocumentParsingService`, `OcrService`, `TesseractCliOcrService` *(implemented)*; `TenderProcessingService`, `OutputMappingService` *(planned)* | Orchestrate upload/validation/parsing workflows, manage temp parsing files (`try/finally`), and run Tesseract CLI safely | `validation`, `parser`, `extractor`, `model`, `dto`, `config`, `exception` |
+| `parser` | `DocumentParser`, `DocumentParserFactory`, `PdfDocumentParser`, `ExcelDocumentParser` *(implemented)* | Dispatch by `DocumentFormat`, extract PDF page text / render scanned pages for `OcrService`, and extract Excel workbook sheets/cells | `service` (`OcrService`), `model`, `config`, `exception` |
 | `extractor` | `TextNormalizer`, `UnitNormalizer`, `PumpRequirementExtractor`, `BiddingConditionExtractor`, `SectionSegmenter` *(P1)* | Normalize text/units without altering numbers; independently extract pump parameters and bidding conditions with provenance | `model`, `util`, `exception` |
-| `model` | `ParsedDocument`, `DocumentSegment`, `SourceReference`, `NormalizedDocument`, `PumpSpecification`, `ExtractedValue`, `BiddingCondition`, `TenderExtractionResult`, `ExtractionWarning`, `ExtractionStatus` | Pure internal domain objects carrying values, provenance, ambiguity/conflict flags, and status | Standard Java + `util` (no Spring Web/HTTP annotations) |
-| `dto` | `TenderAnalysisResponse` *(provisional)*, `PumpRequirementDto` *(provisional)*, `BiddingConditionDto` *(provisional)*, `ErrorResponseDto`, `HealthResponseDto` | Public API serialization contracts (`Jackson` + `Jakarta Validation` annotations) | Jakarta Validation, Jackson |
-| `validation` | `FileValidator`, `MagicByteDetector`, `OutputValidator` | Validate uploaded file safety/format/size and run Jakarta `Validator` on response DTOs | `dto`, `model`, `config`, `exception`, `util` |
-| `exception` | `GlobalExceptionHandler` (`@RestControllerAdvice`), `TisException` hierarchy (`InvalidFileException`, `UnsupportedFormatException`, `CorruptedDocumentException`, `EncryptedDocumentException`, `DocumentParsingException`, `OcrProcessingException`, `ExtractionException`, `OutputValidationException`) | Consistent domain exception hierarchy and centralized HTTP error translation | `dto` |
-| `config` | `UploadProperties`, `StorageProperties`, `OcrProperties`, `JacksonConfig` | `@ConfigurationProperties` binding externalized limits, temp paths, and OCR settings | Spring Boot Config |
+| `model` | `DocumentFormat`, `ParsingStatus`, `SourceLocation`, `ParsedTextBlock`, `ParsedPage`, `ParsedSheet`, `ParsedDocument` *(implemented)*; Phase 06–08 domain models *(planned)* | Pure internal domain objects carrying format, parsed content, and source provenance | Standard Java (plus Jackson `@JsonInclude` on `SourceLocation`) |
+| `dto` | `HealthResponseDto`, `ErrorResponseDto`, `DocumentUploadResponse`, `DocumentParsingResponse` *(implemented)*; `TenderAnalysisResponse` *(planned)* | Public API serialization contracts (`Jackson` + `Jakarta Validation` annotations) | Jakarta Validation, Jackson, `model` |
+| `validation` | `FileValidationService`, `FileTypeDetector` *(implemented)*; `OutputValidator` *(planned Phase 9)* | Validate uploaded file safety/format/size/signature in-memory (Phase 4) and run Jakarta `Validator` on response DTOs (Phase 9) | `dto`, `model`, `config`, `exception` |
+| `exception` | `GlobalExceptionHandler`, `ErrorCode`, `TisException`, upload exceptions, `CorruptedDocumentException`, `EncryptedDocumentException`, `DocumentParsingException`, `OcrUnavailableException`, `OcrProcessingException` *(implemented)*; Phase 07–09 exceptions *(planned)* | Consistent domain exception hierarchy and centralized HTTP error translation | `dto` |
+| `config` | `AppProperties`, `UploadProperties`, `ParsingProperties`, `OcrProperties` *(implemented)*; `JacksonConfig` *(planned)* | `@ConfigurationProperties` binding externalized limits, temp paths, and OCR settings | Spring Boot Config |
 | `util` | `FilenameSanitizer`, `UnitPatternCatalog`, `NumericParserHelper` | Stateless pure helper functions with zero Spring/IO side effects | Standard Java |
 
 ---
 
 ## 2. Document Processing Architecture (`parser`)
 
-### 2.1 Format Detection & Routing (`MagicByteDetector` + `DocumentParserRouter`)
-1. `FileValidator` verifies file is non-null, `size > 0`, `size <= uploadProperties.maxFileSize`, extension is allowed, and magic bytes match extension (`%PDF-` for PDF; `PK` + OOXML workbook check for `.xlsx`; `D0 CF 11 E0` OLE2 check for `.xls`).
-2. `TempFileStorageService` writes the multipart stream to `<tempDir>/<uuid>.<ext>`.
-3. `DocumentParserRouter` selects the parser strategy implementing `DocumentParser`:
+### 2.1 Format Detection & Boundary Validation (Implemented in Phase 4)
+1. `FileValidationService` verifies non-null, `size > 0`, `size <= uploadProperties.maxFileSizeBytes()` (`10MB` provisional default), strict filename safety (rejecting blank names, `..`, `/`, `\`, null bytes, and control characters), and extension allow-list (`pdf`, `xlsx`, `xls`).
+2. `FileTypeDetector` inspects stream magic bytes and containers in memory (`ADR-016`, `ADR-017`) without creating disk temp files:
+   - **PDF:** `%PDF-` magic header.
+   - **XLSX:** ZIP local header (`PK`) + bounded `ZipInputStream` inspection confirming `[Content_Types].xml` and `xl/workbook.xml` exist (rejecting plain `.zip`/`.docx` containers without parsing workbook data).
+   - **XLS:** 8-byte OLE2 header (`D0 CF 11 E0 A1 B1 1A E1`); full BIFF workbook stream validation awaits Phase 05 Apache POI.
+3. `FileValidationService` treats `Content-Type` as supplementary evidence—allowing empty/`application/octet-stream` when extension + signature match, and rejecting explicit MIME contradictions (`MIME_TYPE_MISMATCH`).
+4. In Phase 05+, `DocumentParserRouter` will select the format-specific `DocumentParser` implementation:
 
 ```java
 // Conceptual interface design (Phase 03 implementation)

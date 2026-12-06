@@ -313,3 +313,168 @@ PASS (`7/7` tests passing across `mvn clean test` and `mvn clean package`, plus 
 
 ### Git Status:
 - Phase 1 & 2 docs committed (`103040a`); uncommitted Phase 3 files (`pom.xml`, `src/`, and updated docs) in working tree (`target/` ignored via `.gitignore`); awaiting user commit authorization.
+
+
+---
+
+## Development Entry: 2026-12-06 10:01 IST
+
+### Phase:
+Phase 04: Document Upload and Validation
+
+### Tasks Completed:
+- Implemented `DocumentFormat` enum (`PDF`, `XLSX`, `XLS`), `UploadProperties` (`@Validated`, `tis.upload.max-file-size-bytes` = `10MB` provisional, `allowed-extensions`), and Spring multipart limits (`10MB` file / `12MB` request) in `application.yml`.
+- Implemented `FileTypeDetector` checking `%PDF-` magic bytes, 8-byte OLE2 `.xls` header, and bounded `ZipInputStream` OOXML container verification (`[Content_Types].xml` + `xl/workbook.xml`) for `.xlsx` without adding Apache POI prematurely.
+- Implemented `FileValidationService` enforcing missing/empty checks, configurable size bounds, filename & path-traversal rejection (`..`, `/`, `\`, null bytes, control chars), extension allow-list, signature-extension alignment, and supplementary MIME consistency checking.
+- Extended `exception/` with `TisException`, `InvalidFileException`, `UnsupportedFileTypeException`, `FileSizeExceededException`, expanded `ErrorCode`, and updated `GlobalExceptionHandler` for upload/multipart exceptions (`400`, `413`, `415`, `500`).
+- Implemented `DocumentUploadResponse`, `DocumentUploadService`, and `DocumentUploadController` (`POST /api/v1/documents/upload`) with zero disk temp files and safe SLF4J metadata logging.
+- Added 25 new unit, Mockito, and MockMvc tests across `FileTypeDetectorTest`, `FileValidationServiceTest`, `DocumentUploadServiceTest`, and `DocumentUploadControllerTest`.
+- Updated `README.md`, `API_DESIGN.md`, `COMPONENT_DESIGN.md`, `ERROR_HANDLING.md`, `TESTING_STRATEGY.md`, `ACCEPTANCE_CRITERIA.md`, `DECISION_LOG.md` (`ADR-016`, `ADR-017`), `RISK_REGISTER.md`, `TASK_TRACKER.md` (`TIS-005` → `VERIFIED`), and `DEVELOPMENT_ROADMAP.md`.
+
+### Files Created:
+- `src/main/java/com/tis/tenderintelligence/model/DocumentFormat.java`
+- `src/main/java/com/tis/tenderintelligence/config/UploadProperties.java`
+- `src/main/java/com/tis/tenderintelligence/exception/TisException.java`
+- `src/main/java/com/tis/tenderintelligence/exception/InvalidFileException.java`
+- `src/main/java/com/tis/tenderintelligence/exception/UnsupportedFileTypeException.java`
+- `src/main/java/com/tis/tenderintelligence/exception/FileSizeExceededException.java`
+- `src/main/java/com/tis/tenderintelligence/validation/FileTypeDetector.java`
+- `src/main/java/com/tis/tenderintelligence/validation/FileValidationService.java`
+- `src/main/java/com/tis/tenderintelligence/dto/DocumentUploadResponse.java`
+- `src/main/java/com/tis/tenderintelligence/service/DocumentUploadService.java`
+- `src/main/java/com/tis/tenderintelligence/controller/DocumentUploadController.java`
+- `src/test/java/com/tis/tenderintelligence/validation/FileTypeDetectorTest.java`
+- `src/test/java/com/tis/tenderintelligence/validation/FileValidationServiceTest.java`
+- `src/test/java/com/tis/tenderintelligence/service/DocumentUploadServiceTest.java`
+- `src/test/java/com/tis/tenderintelligence/controller/DocumentUploadControllerTest.java`
+
+### Files Modified:
+- `src/main/resources/application.yml`
+- `src/main/java/com/tis/tenderintelligence/exception/ErrorCode.java`
+- `src/main/java/com/tis/tenderintelligence/exception/GlobalExceptionHandler.java`
+- `README.md`
+- `docs/architecture/API_DESIGN.md`
+- `docs/architecture/COMPONENT_DESIGN.md`
+- `docs/architecture/ERROR_HANDLING.md`
+- `docs/technical/TESTING_STRATEGY.md`
+- `project-management/ACCEPTANCE_CRITERIA.md`
+- `project-management/DECISION_LOG.md`
+- `project-management/RISK_REGISTER.md`
+- `project-management/TASK_TRACKER.md`
+- `project-management/DEVELOPMENT_ROADMAP.md`
+- `project-management/DEVELOPMENT_LOGBOOK.md`
+
+### Technical Decisions:
+- **ADR-016:** Validated `.xlsx` OOXML containers via JDK `ZipInputStream` (`[Content_Types].xml` + `xl/workbook.xml`) rather than adding Apache POI early in Phase 4.
+- **ADR-017:** Performed bounded in-memory upload validation without writing temp files to disk in Phase 4.
+
+### Tests Executed:
+- `mvn clean test` (with `BypassSandbox: true`) → `Tests run: 32, Failures: 0, Errors: 0, Skipped: 0`, 0 compiler warnings (`-Xlint:all`).
+- `mvn clean package` (with `BypassSandbox: true`) → `Tests run: 32, Failures: 0, Errors: 0, Skipped: 0`, built `target/tender-intelligence-system-0.1.0-SNAPSHOT.jar`.
+- Live JAR runtime test on port `8085` (since an external PID `5616` held port `8080`) using `curl.exe`:
+  - `GET /api/v1/health` → `200 OK`
+  - `POST /api/v1/documents/upload` (synthetic `.pdf`, `.xlsx`, `.xls`) → `200 OK` (`SUCCESS`)
+  - `POST /api/v1/documents/upload` (`.txt`) → `415` (`UNSUPPORTED_FILE_TYPE`)
+  - `POST /api/v1/documents/upload` (spoofed `.pdf`) → `400` (`INVALID_FILE_SIGNATURE`).
+
+### Test Status:
+PASS (`32/32` automated tests passing + live `curl` endpoint verification passed)
+
+### Remaining Tasks:
+- Official Challenge 2 specification reconciliation (`TIS-002B`, `OQ-01`–`OQ-09`).
+- Proceed to Phase 05 (`TIS-006`, `TIS-007`, `TIS-008` — PDFBox, Apache POI, Tesseract OCR parsers) upon user authorization.
+
+### Known Issues:
+- Legacy `.xls` signature validation verifies the 8-byte OLE2 Compound File header; full BIFF workbook stream validation awaits Apache POI in Phase 05.
+- Official Challenge 2 upload contract, max file size (`OQ-07`), and final output schema (`OQ-02`) remain provisional.
+
+### Next Recommended Action:
+- User reviews Phase 4 implementation and docs, commits changes, and authorizes starting Phase 05 (Document Parsing).
+
+### Git Status:
+- Uncommitted Phase 4 source, test, and documentation changes in working tree; awaiting user commit authorization.
+
+
+---
+
+## Development Entry: 2026-12-06 12:03 IST
+
+### Phase:
+Phase 05: Document Parsing Engine
+
+### Tasks Completed:
+- Inspected host environment and confirmed Tesseract OCR is not installed (`PATH` and standard Windows install locations absent).
+- Added Apache PDFBox `3.0.4` (`pdfbox`) and Apache POI `5.4.0` (`poi`, `poi-ooxml`) to `pom.xml`, preserving `ZipSecureFile` default security restrictions.
+- Created parsing domain models (`ParsingStatus`, `SourceLocation`, `ParsedTextBlock`, `ParsedPage`, `ParsedSheet`, `ParsedDocument`), externalized configs (`ParsingProperties`, `OcrProperties` in `application.yml`), and domain exceptions (`CorruptedDocumentException`, `EncryptedDocumentException`, `DocumentParsingException`, `OcrUnavailableException`, `OcrProcessingException`).
+- Implemented `PdfDocumentParser` using PDFBox 3.x (`Loader.loadPDF`, `MemoryUsageSetting.setupMixed`, `PDFTextStripper`, `PDFRenderer`), supporting multi-page digital extraction, low-text scanned-page detection, DPI/dimension capping, page limits, encrypted (`422`) and corrupted (`422`) detection.
+- Implemented `ExcelDocumentParser` using POI `WorkbookFactory.create(file, null, true)` supporting `.xlsx` and `.xls`, multiple worksheets, strings/numbers/dates/booleans/formulas with safe fallback, blank-cell skipping, and `sheetName`/`rowNumber`/`columnNumber`/`cellReference` provenance.
+- Implemented `OcrService` and `TesseractCliOcrService` (`ProcessBuilder` with explicit args, availability probe, bounded image dimensions, virtual-thread stream draining, timeout termination, isolated UUID temp PNG cleanup in `finally`, no content logging).
+- Implemented `DocumentParserFactory`, `DocumentParsingService` (with isolated UUID temp staging deleted in `finally`), `DocumentParsingResponse`, and `POST /api/v1/documents/parse` (`DocumentParsingController`), preserving `POST /api/v1/documents/upload` untouched.
+- Added 20 new JUnit 5 / Mockito / MockMvc tests (`PdfDocumentParserTest`, `ExcelDocumentParserTest`, `TesseractCliOcrServiceTest`, `DocumentParserFactoryTest`, `DocumentParsingControllerTest`).
+
+### Files Created:
+- `src/main/java/com/tis/tenderintelligence/model/ParsingStatus.java`
+- `src/main/java/com/tis/tenderintelligence/model/SourceLocation.java`
+- `src/main/java/com/tis/tenderintelligence/model/ParsedTextBlock.java`
+- `src/main/java/com/tis/tenderintelligence/model/ParsedPage.java`
+- `src/main/java/com/tis/tenderintelligence/model/ParsedSheet.java`
+- `src/main/java/com/tis/tenderintelligence/model/ParsedDocument.java`
+- `src/main/java/com/tis/tenderintelligence/config/ParsingProperties.java`
+- `src/main/java/com/tis/tenderintelligence/config/OcrProperties.java`
+- `src/main/java/com/tis/tenderintelligence/exception/CorruptedDocumentException.java`
+- `src/main/java/com/tis/tenderintelligence/exception/EncryptedDocumentException.java`
+- `src/main/java/com/tis/tenderintelligence/exception/DocumentParsingException.java`
+- `src/main/java/com/tis/tenderintelligence/exception/OcrUnavailableException.java`
+- `src/main/java/com/tis/tenderintelligence/exception/OcrProcessingException.java`
+- `src/main/java/com/tis/tenderintelligence/service/OcrService.java`
+- `src/main/java/com/tis/tenderintelligence/service/TesseractCliOcrService.java`
+- `src/main/java/com/tis/tenderintelligence/parser/DocumentParser.java`
+- `src/main/java/com/tis/tenderintelligence/parser/DocumentParserFactory.java`
+- `src/main/java/com/tis/tenderintelligence/parser/PdfDocumentParser.java`
+- `src/main/java/com/tis/tenderintelligence/parser/ExcelDocumentParser.java`
+- `src/main/java/com/tis/tenderintelligence/dto/DocumentParsingResponse.java`
+- `src/main/java/com/tis/tenderintelligence/service/DocumentParsingService.java`
+- `src/main/java/com/tis/tenderintelligence/controller/DocumentParsingController.java`
+- `src/test/java/com/tis/tenderintelligence/parser/PdfDocumentParserTest.java`
+- `src/test/java/com/tis/tenderintelligence/parser/ExcelDocumentParserTest.java`
+- `src/test/java/com/tis/tenderintelligence/parser/DocumentParserFactoryTest.java`
+- `src/test/java/com/tis/tenderintelligence/service/TesseractCliOcrServiceTest.java`
+- `src/test/java/com/tis/tenderintelligence/controller/DocumentParsingControllerTest.java`
+
+### Files Modified:
+- `pom.xml`
+- `src/main/resources/application.yml`
+- `src/main/java/com/tis/tenderintelligence/exception/ErrorCode.java`
+- `README.md`, `docs/technical/TECHNOLOGY_STACK.md`, `docs/technical/TESTING_STRATEGY.md`, `docs/architecture/API_DESIGN.md`, `docs/architecture/COMPONENT_DESIGN.md`, `docs/architecture/SYSTEM_ARCHITECTURE.md`, `docs/architecture/DATA_FLOW.md`, `docs/architecture/ERROR_HANDLING.md`
+- `project-management/ACCEPTANCE_CRITERIA.md`, `project-management/DECISION_LOG.md`, `project-management/RISK_REGISTER.md`, `project-management/TASK_TRACKER.md`, `project-management/DEVELOPMENT_ROADMAP.md`, `project-management/DEVELOPMENT_LOGBOOK.md`
+
+### Technical Decisions:
+- **ADR-018:** Added provisional `POST /api/v1/documents/parse` leaving Phase 4 `POST /api/v1/documents/upload` intact.
+- **ADR-019:** Used PDFBox 3.0.4 `Loader.loadPDF` with `MemoryUsageSetting.setupMixed` and POI 5.4.0 `WorkbookFactory.create(file, null, true)` with `ZipSecureFile` defaults preserved.
+
+### Tests Executed:
+- `mvn clean test` → `Tests run: 52, Failures: 0, Errors: 0, Skipped: 0`, 0 compiler warnings (`-Xlint:all`).
+- `mvn clean package` → `Tests run: 52, Failures: 0, Errors: 0, Skipped: 0`, built `target/tender-intelligence-system-0.1.0-SNAPSHOT.jar`.
+- Live JAR test on port `8085` with programmatic PDF/XLSX/XLS fixtures:
+  - `GET /api/v1/health` → `200 OK`
+  - `POST /api/v1/documents/upload` → `200 OK` (Phase 4 regression)
+  - `POST /api/v1/documents/parse` (digital `.pdf`, `.xlsx`, `.xls`) → `200 OK` with exact `SourceLocation` provenance
+  - `POST /api/v1/documents/parse` (scanned `.pdf`) → `503 OCR_ENGINE_UNAVAILABLE`
+  - Verified `0` leftover temp files in parsing temp directory.
+
+### Test Status:
+PASS (`52/52` automated tests + live HTTP verification passed; live host Tesseract OCR `NOT_RUN` due to missing Tesseract binary on machine)
+
+### Remaining Tasks:
+- Install Tesseract OCR (`tesseract` + `eng` `tessdata`) on target host/environment if live scanned-PDF OCR verification is required (`TIS-008`).
+- Proceed to Phase 06 (`TIS-009` Text Normalization) upon user authorization.
+
+### Known Issues:
+- Tesseract OCR is not installed on this development machine (`RSK-T10`), so real Tesseract binary execution on scanned PDFs is not yet verified (`TIS-008` remains `IN_PROGRESS`).
+- Official Challenge 2 schema and API contract confirmation (`TIS-002B`) remain pending.
+
+### Next Recommended Action:
+- User reviews Phase 5 deliverables (optionally installing Tesseract OCR to verify `TIS-008` live), commits changes, and authorizes Phase 06 (Text Normalization).
+
+### Git Status:
+- Uncommitted Phase 4 & Phase 5 source, test, and documentation changes in working tree; awaiting user commit authorization.

@@ -27,19 +27,18 @@ TIS is designed as a **stateless, modular monolithic Spring Boot 3 application**
 flowchart TD
     Client["Sales Engineer / API Client (Postman, Downstream Tool)"]
     subgraph SpringBoot["TIS Modular Monolith (Java 21 / Spring Boot 3)"]
-        Controller["controller: TenderController, HealthController (Provisional)"]
+        Controller["controller: DocumentUploadController, DocumentParsingController, HealthController (Provisional)"]
         Exception["exception: GlobalExceptionHandler (@RestControllerAdvice)"]
-        Validator["validation: FileValidator, OutputValidator"]
-        Service["service: TenderProcessingService, TempFileStorageService"]
-        ParserRouter["parser: DocumentParserRouter"]
-        PdfParser["parser: PdfTextParser (Apache PDFBox)"]
-        ExcelParser["parser: ExcelDocumentParser (Apache POI)"]
-        OcrParser["parser: ScannedPdfOcrParser (PDFBox + OcrEngine)"]
-        Normalizer["extractor/util: TextNormalizer & UnitStandardizer"]
-        PumpExt["extractor: PumpRequirementExtractor"]
-        BidExt["extractor: BiddingConditionExtractor"]
-        DtoMapper["service/dto: OutputMapper & Jackson Serializer"]
-        Config["config: StorageProperties, OcrProperties, UploadProperties"]
+        Validator["validation: FileValidationService, FileTypeDetector"]
+        Service["service: DocumentUploadService, DocumentParsingService, TesseractCliOcrService"]
+        ParserRouter["parser: DocumentParserFactory"]
+        PdfParser["parser: PdfDocumentParser (Apache PDFBox 3.0.4)"]
+        ExcelParser["parser: ExcelDocumentParser (Apache POI 5.4.0)"]
+        Normalizer["extractor/util: TextNormalizer & UnitStandardizer (Phase 06)"]
+        PumpExt["extractor: PumpRequirementExtractor (Phase 07)"]
+        BidExt["extractor: BiddingConditionExtractor (Phase 08)"]
+        DtoMapper["service/dto: OutputMapper & Jackson Serializer (Phase 09)"]
+        Config["config: AppProperties, UploadProperties, ParsingProperties, OcrProperties"]
     end
     TempDir[("Isolated Temp Storage (UUID Files)")]
     Tesseract["Host Tesseract OCR + tessdata (eng)"]
@@ -51,11 +50,9 @@ flowchart TD
     Service --> ParserRouter
     ParserRouter --> PdfParser
     ParserRouter --> ExcelParser
-    ParserRouter --> OcrParser
-    OcrParser -->|"Renders & OCRs"| Tesseract
+    PdfParser -->|"Scanned pages via OcrService"| Tesseract
     PdfParser --> Normalizer
     ExcelParser --> Normalizer
-    OcrParser --> Normalizer
     Normalizer --> PumpExt
     Normalizer --> BidExt
     PumpExt --> DtoMapper

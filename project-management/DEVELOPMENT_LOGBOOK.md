@@ -247,3 +247,69 @@ NOT RUN (Phase 2 architecture design deliverable; documentation & consistency ve
 
 ### Git Status:
 - Uncommitted Phase 1 & Phase 2 documentation changes in workspace; awaiting user review and commit authorization.
+
+
+---
+
+## Development Entry: 2026-12-06 09:42 IST
+
+### Phase:
+Phase 03: Project Initialization and Backend Foundation
+
+### Tasks Completed:
+- Initialized Maven Spring Boot project (`pom.xml`) using `spring-boot-starter-parent` `3.5.9`, Java 21 compiler release target (`--release 21`, `-Xlint:all`), `spring-boot-starter-web`, `spring-boot-starter-validation`, `spring-boot-starter-actuator`, and `spring-boot-starter-test`.
+- Configured `src/main/resources/application.yml` with externalized environment variables (`TIS_APP_NAME`, `SERVER_PORT`, `LOG_LEVEL_ROOT`, `LOG_LEVEL_APP`), safe Actuator health settings (`show-details: never`), and stacktrace-free server error defaults.
+- Implemented `TenderIntelligenceApplication.java` (`@SpringBootApplication`, `@ConfigurationPropertiesScan`), `AppProperties` (`@Validated` `@ConfigurationProperties`), `HealthController` (`GET /api/v1/health`), `HealthService`, `HealthResponseDto`, `ErrorResponseDto`, `ErrorCode`, and centralized `GlobalExceptionHandler` (`@RestControllerAdvice` with SLF4J logging).
+- Implemented 7 executable tests across `TenderIntelligenceApplicationTests`, `HealthControllerTest` (`@WebMvcTest` + `@MockitoBean`), and `GlobalExceptionHandlerTest` (`@SpringBootTest` + `@AutoConfigureMockMvc`).
+- Verified live application startup from `target/tender-intelligence-system-0.1.0-SNAPSHOT.jar` against `GET http://localhost:8080/api/v1/health` (`200 OK`) and `GET http://localhost:8080/api/v1/unknown-check` (`404 NOT_FOUND` structured JSON).
+- Updated `README.md`, `docs/technical/TECHNOLOGY_STACK.md`, `project-management/TASK_TRACKER.md` (`TIS-004` → `VERIFIED`), and `project-management/DEVELOPMENT_ROADMAP.md`.
+
+### Files Created:
+- `pom.xml`
+- `src/main/resources/application.yml`
+- `src/main/java/com/tis/tenderintelligence/TenderIntelligenceApplication.java`
+- `src/main/java/com/tis/tenderintelligence/config/AppProperties.java`
+- `src/main/java/com/tis/tenderintelligence/dto/ErrorResponseDto.java`
+- `src/main/java/com/tis/tenderintelligence/dto/HealthResponseDto.java`
+- `src/main/java/com/tis/tenderintelligence/exception/ErrorCode.java`
+- `src/main/java/com/tis/tenderintelligence/exception/GlobalExceptionHandler.java`
+- `src/main/java/com/tis/tenderintelligence/health/HealthController.java`
+- `src/main/java/com/tis/tenderintelligence/service/HealthService.java`
+- `src/test/java/com/tis/tenderintelligence/TenderIntelligenceApplicationTests.java`
+- `src/test/java/com/tis/tenderintelligence/health/HealthControllerTest.java`
+- `src/test/java/com/tis/tenderintelligence/exception/GlobalExceptionHandlerTest.java`
+
+### Files Modified:
+- `README.md`
+- `docs/technical/TECHNOLOGY_STACK.md`
+- `project-management/TASK_TRACKER.md`
+- `project-management/DEVELOPMENT_ROADMAP.md`
+- `project-management/DEVELOPMENT_LOGBOOK.md`
+
+### Technical Decisions:
+- Selected Spring Boot `3.5.9` with `<maven.compiler.release>21</maven.compiler.release>` so compilation produces Java 21 bytecode while running cleanly on the host's Temurin JDK `25.0.4.1` runtime.
+- Placed `/api/v1/health` in `health.HealthController` backed by `service.HealthService` and kept `controller/` and `util/` free of empty placeholder classes.
+- Handled both `NoHandlerFoundException` and `NoResourceFoundException` in `GlobalExceptionHandler` with `spring.web.resources.add-mappings: false` so unknown paths consistently return `ErrorResponseDto` JSON.
+
+### Tests Executed:
+- `mvn clean test` (with `BypassSandbox: true` due to host Scoop Maven path outside sandbox) → `Tests run: 7, Failures: 0, Errors: 0, Skipped: 0`, 0 compiler warnings (`-Xlint:all`).
+- `mvn clean package` → `Tests run: 7, Failures: 0, Errors: 0, Skipped: 0`, built `target/tender-intelligence-system-0.1.0-SNAPSHOT.jar`.
+- Live runtime probe of `java -jar target/tender-intelligence-system-0.1.0-SNAPSHOT.jar`:
+  - `GET http://localhost:8080/api/v1/health` → `200 OK` JSON `{"status":"UP","application":"tender-intelligence-system","timestamp":"..."}`
+  - `GET http://localhost:8080/api/v1/unknown-check` → `404` JSON `ErrorResponseDto` (`errorCode: "NOT_FOUND"`).
+
+### Test Status:
+PASS (`7/7` tests passing across `mvn clean test` and `mvn clean package`, plus live HTTP health verification)
+
+### Remaining Tasks:
+- Obtain user review/sign-off for Phase 1–3 (`TIS-002A`, `TIS-003`) and official Challenge 2 spec reconciliation (`TIS-002B`) before locking upload/JSON contracts in Phase 04+.
+
+### Known Issues:
+- Host JDK is Temurin `25.0.4.1` (no separate JDK 21 installed on machine); `--release 21` enforces Java 21 language/bytecode compatibility cleanly.
+- `TIS-002B` (official Challenge 2 specification) remains pending.
+
+### Next Recommended Action:
+- User reviews Phase 3 implementation, commits changes, and authorizes Phase 04 (`TIS-005` — Document Upload and Validation).
+
+### Git Status:
+- Phase 1 & 2 docs committed (`103040a`); uncommitted Phase 3 files (`pom.xml`, `src/`, and updated docs) in working tree (`target/` ignored via `.gitignore`); awaiting user commit authorization.

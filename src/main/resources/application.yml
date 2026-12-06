@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: ${TIS_APP_NAME:tender-intelligence-system}
+  web:
+    resources:
+      add-mappings: false
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+tis:
+  app:
+    name: ${spring.application.name}
+
+logging:
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.tis.tenderintelligence: ${LOG_LEVEL_APP:INFO}

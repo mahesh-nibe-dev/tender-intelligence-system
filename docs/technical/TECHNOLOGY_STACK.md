@@ -1,43 +1,42 @@
 # Technology Stack: Tender Intelligence System (TIS)
 
 **Last Updated:** 2026-12-06  
-**Status:** Phase 2 Baseline Stack (`PROPOSED` items marked explicitly; subject to Challenge 2 confirmation)
+**Status:** Phase 3 Foundation Active (`pom.xml` initialized on Spring Boot `3.5.9` / Java 21 target)
 
 ---
 
-## 1. Core Application Stack
+## 1. Active Technologies & Versions (Phase 3)
 
-| Layer | Technology | Rationale | Decision Ref |
+| Technology | Selected Version / Scope | Dependency Purpose | Reason for Selection |
 |---|---|---|---|
-| **Language** | **Java 21 (LTS)** | Strong static typing, records/pattern matching, predictable enterprise performance | `ADR-002` |
-| **Framework** | **Spring Boot 3.x** (`spring-boot-starter-web`, `spring-boot-starter-validation`) | Rapid REST controller setup, multipart handling, `@ConfigurationProperties`, DI, Jackson & Jakarta Validation | `ADR-002`, `ADR-009` |
-| **Build Tool** | **Apache Maven** | Standard dependency management, lifecycle (`mvn test`, `mvn verify`, `mvn package`), conventional layout | `ADR-003` |
-| **PDF Text & Render** | **Apache PDFBox** | Pure-Java Apache-licensed library for text extraction (`PDFTextStripper`) and page rendering (`PDFRenderer`) | `ADR-004` |
-| **Excel Processing** | **Apache POI** (`poi`, `poi-ooxml`) | Supports both `.xlsx` (`XSSF`) and `.xls` (`HSSF`) with formula evaluation and zero macro execution | `ADR-005` |
-| **OCR Engine** *(Provisional)* | **Tesseract OCR** behind `OcrEngine` interface (`ProcessBuilder` CLI or Tess4J) | Offline OCR for scanned PDFs without paid cloud OCR or external LLM dependencies; subject to host binary/`tessdata` compatibility | `ADR-006` |
-| **JSON Serialization** | **Jackson** (`jackson-databind`) | Standard Spring Boot JSON serializer for structured DTO responses and error payloads | `ADR-007` |
-| **DTO Validation** | **Jakarta Validation** (`jakarta.validation` + Hibernate Validator) | Declarative constraint checking on output DTOs prior to serialization | `ADR-007` |
+| **Java** | **Java 21** (`<maven.compiler.release>21</maven.compiler.release>`) | Core backend language and bytecode target (built & verified on host Temurin JDK `25.0.4.1`) | LTS baseline with Java records, strong typing, and broad Spring Boot 3 compatibility |
+| **Spring Boot Parent / BOM** | **Spring Boot `3.5.9`** | Manages compatible transitive versions across Spring, Jackson, Tomcat, Logback, and test libraries | Mature Spring Boot 3.x release supporting Java 21 targets and JDK 25 runtime execution |
+| **Apache Maven** | **Maven `3.9.9`** | Project build, dependency resolution, compiler strictness (`-Xlint:all`), and test lifecycle | Standard Java build tool with predictable `mvn clean test` / `mvn clean package` workflow |
+| **`spring-boot-starter-web`** | Managed by BOM (`3.5.9`) | REST controllers (`@RestController`, `@RestControllerAdvice`), embedded Tomcat, Jackson JSON, SLF4J/Logback | Core web/REST transport, JSON serialization, and structured logging without extra dependencies |
+| **`spring-boot-starter-validation`** | Managed by BOM (`3.5.9`) | Jakarta Bean Validation (`@Validated`, `@NotBlank`, `@Valid`) for `@ConfigurationProperties` and request DTOs | Enforces declarative validation at config and HTTP boundaries (`GlobalExceptionHandler` integration) |
+| **`spring-boot-starter-actuator`** | Managed by BOM (`3.5.9`) | Built-in operational `/actuator/health` readiness support | Standard production operational probe without leaking sensitive environment details (`show-details: never`) |
+| **`spring-boot-starter-test`** | Managed by BOM (`3.5.9`, `test` scope) | JUnit 5, Mockito (`@MockitoBean`), AssertJ, Spring Boot Test (`@SpringBootTest`, `@WebMvcTest`, `MockMvc`) | Enables fast slice tests and full context integration tests offline |
 
 ---
 
-## 2. Testing, Development & Deployment Tooling
+## 2. Technologies Intentionally Deferred (Later Phases)
 
-| Category | Tool | Purpose |
+| Technology | Planned Phase | Why Deferred from Phase 3 |
 |---|---|---|
-| **Testing** | **JUnit 5**, **Mockito**, **Spring Boot Test** (`MockMvc`) | Offline unit tests, parser/extractor tests, controller slice tests, and end-to-end integration tests (`ADR-008`) |
-| **Version Control** | **Git**, **GitHub** | Phase-by-phase incremental milestones and diff review |
-| **API Verification** | **Postman** *(or `curl`)* | Manual API exploratory testing and demo verification |
-| **Local Runtime** | **Executable Spring Boot JAR** + host Tesseract (`tesseract-ocr` + `eng`) | Practical student-friendly local development & evaluation deployment |
-| **Containerization** *(Optional)* | **Docker** *(Only if needed in Phase 12)* | Optional single-container packaging only if evaluator host lacks Tesseract OCR |
+| **Apache PDFBox** | Phase 05 | Document parsing is out of scope for Phase 3 foundation; avoids premature dependencies |
+| **Apache POI (`poi`, `poi-ooxml`)** | Phase 05 | Spreadsheet parsing begins in Phase 05 after upload validation (Phase 04) |
+| **Tesseract OCR** (`OcrEngine` adapter) | Phase 05 | Scanned PDF OCR depends on Phase 05 parser implementation and host `tessdata` check |
+| **Docker** | Phase 12 *(only if justified)* | Local executable JAR runs directly without container overhead; Docker evaluated only if OCR portability requires it |
 
 ---
 
 ## 3. Explicitly Excluded Technologies (`ADR-001`, `ADR-006`)
 
-To avoid overengineering and keep the project practical and explainable:
+To avoid unnecessary architectural complexity:
 - Microservices architecture
 - Apache Kafka / external message queues
 - Redis / external distributed caches
 - Kubernetes orchestration
-- External paid LLM APIs (not assumed or required)
-- Frontend web framework (deferred to Post-MVP unless mandated by Challenge 2)
+- External paid LLM APIs
+- Frontend web framework (deferred unless mandated by Challenge 2)
+- Relational database / JPA (not needed for stateless MVP)
